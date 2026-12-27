@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e4e8e3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1412" media="(prefers-color-scheme: dark)" />
+    <meta
+      name="description"
+      content="A one-button browser game: merge enough PRs, save your tokens, and don’t let the AI replace you."
+    />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <title>Human in the loop</title>
+  </head>
+  <body>
+    <main class="game">
+      <div class="bar">
+        <h1>Human in the loop</h1>
+        <dl>
+          <div>
+            <dt data-k="sprint">Sprint 1</dt>
+            <dd data-k="quota"></dd>
+          </div>
+          <div>
+            <dt>Merged</dt>
+            <dd data-k="total">0</dd>
+          </div>
+          <div>
+            <dt data-k="bestOf">Best today</dt>
+            <dd data-k="best">0</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="stage">
+        <button
+          type="button"
+          class="board game-scene"
+          data-k="board"
+          data-phase="ready"
+          aria-label="Jump: tap to hop by hand, hold to let the AI leap"
+        >
+          <svg class="game-art" viewBox="0 0 480 300" aria-hidden="true"></svg>
+        </button>
+        <div class="panel" data-k="panel" role="status">
+          <p class="big" data-k="big"></p>
+          <p data-k="small"><noscript>The game needs JavaScript, which is off here.</noscript></p>
+        </div>
+      </div>
+      <div class="foot">
+        <p>Seed <b data-k="seed"></b> <span data-k="seedOf"></span></p>
+        <button type="button" data-k="reseed">New seed</button>
+        <button type="button" data-k="today">Today’s</button>
+        <button type="button" data-k="copy" aria-label="Copy result">Copy</button>
+        <button type="button" data-k="intro">Onboarding</button>
+      </div>
+    </main>
+    <script type="module" src="/src/game.ts"></script>
+  </body>
+</html>

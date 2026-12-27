@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+.DS_Store
+.idea/
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
