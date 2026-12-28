@@ -32,6 +32,10 @@ import {
   type Run,
 } from "./rules.ts";
 import { CREW, HELLO, SAID, art, bend, perks, prArt, scene, sign } from "./art.ts";
+import { make16bit } from "./looks/16-bit/scene.ts";
+import { make32bit } from "./looks/32-bit/scene.ts";
+import { makeLowPoly } from "./looks/low-poly/scene.ts";
+import type { Look, MakeLook, View } from "./looks/view.ts";
 
 const WHY: Record<Exclude<Run["dead"], "">, string> = {
   bug: "Stopped by a bug",
@@ -50,6 +54,7 @@ const VIEW = 480; // least width in view
 const GROUND = 0.76; // the ground line, down the height
 const KEYS = [" ", "ArrowUp", "Enter"];
 const KNOWN = "human-in-the-loop:onboarded";
+const LOOK = "human-in-the-loop:look";
 
 // Private browsing may refuse storage: the game then forgets, and goes on.
 const memory = {
@@ -91,6 +96,8 @@ const prEl = (i: number) => $("prs").querySelector<SVGElement>(`[data-pr="${i}"]
 const show = (k: string, on: boolean) => $(k).toggleAttribute("hidden", !on);
 const board = $("board");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const bench = document.querySelector<SVGSVGElement>("[data-k=bench]")!;
 
 let custom = 0; // a seed asked for by hand; 0 plays the day's
 let seed = 0,
@@ -123,9 +130,25 @@ let cents: {
   dx: number;
   up: number;
   spin: number;
+  now: View["coins"][number];
 }[] = [];
 let maw: [number, number] = [0, 0];
 let cast = "";
+// The looks, over the sketch; the choice is kept by its place here, so add at the end. `dots` is the pixels in a unit of the course.
+// shortcut: the sketch is still kept up to date, unseen, under the others (its poses become their pixels); split them if phones struggle.
+const LOOKS: { name: string; dots: number; make?: MakeLook; canvas?: HTMLCanvasElement; look?: Look }[] = [
+  { name: "Sketch", dots: 1 },
+  { name: "16-bit", dots: 2 / 3, make: make16bit },
+  { name: "32-bit", dots: 1, make: make32bit },
+  { name: "Low poly", dots: 1, make: makeLowPoly },
+];
+let worn = LOOKS[0]!;
+const limbs: View["limbs"] = {};
+const got: View["taken"] = new Map();
+let glow: { x: number; y: number; mid: number; text: string; kind: string; ring: number; n: number }[] = [];
+let bot: View["bot"] = { x: 0, y: 0, k: 1, m: 0, near: 0, fed: false },
+  crew: View["crew"],
+  lean = 0;
 
 const enter = (to: typeof phase) => {
   phase = to;
@@ -138,6 +161,8 @@ const wipe = () => {
   for (const g of ["items", "prs", "gates", "lit", "fx", "cents"]) $(g).replaceChildren();
   cents = [];
   gulp = 0;
+  got.clear();
+  glow = [];
 };
 
 function newRun() {
@@ -189,6 +214,7 @@ function drawCrew() {
   const visit = course.visit?.(s.x),
     here = !!visit && s.x < visit.to + 450;
   show("crew", here);
+  crew = undefined;
   for (const e of $("items").querySelectorAll<SVGElement>("[data-twist]")) {
     const it = course.items[Number(e.dataset.twist)]!,
       p = settled(it, s.x),
@@ -241,9 +267,11 @@ function drawCrew() {
       `<g class="cast">${CREW[kind]}</g><rect class="bubble" x="${-w / 2 - 40}" y="${-up}" width="${w}" height="22" rx="8"/><text class="talk" x="-40" y="${15 - up}">${text}</text>`;
   }
   set($("crew"), { transform: `translate(${x} ${y})` });
+  crew = { kind, x, y: -y, text };
 }
 
 const pose = (k: string, d: string, x: number, y: number, a = 0) => {
+  limbs[k] = d;
   const [outline, cloth, end] = $(k).children;
   set(outline!, { d });
   set(cloth!, { d });
@@ -330,6 +358,7 @@ function drawTokens() {
       dx: Math.random() * 80 - 25,
       up: 15 + Math.random() * 38,
       spin: 0.2 + Math.random() * 0.15,
+      now: { x: 0, y: 0, k: 0, a: 0 },
     });
   }
   gulp *= 0.86;
@@ -346,9 +375,8 @@ function drawTokens() {
       k = 1 - 0.6 * pull;
     const x = s.x + c.x + c.dx * out,
       y = -s.y - 57 - c.up * out;
-    set(c.e, {
-      transform: `translate(${x + (maw[0] - x) * pull} ${y + (maw[1] - y) * pull}) scale(${k * Math.cos((s.n - c.from) * c.spin)} ${k})`,
-    });
+    c.now = { x: x + (maw[0] - x) * pull, y: -y - (maw[1] - y) * pull, k, a: (s.n - c.from) * c.spin };
+    set(c.e, { transform: `translate(${c.now.x} ${-c.now.y}) scale(${k * Math.cos(c.now.a)} ${k})` });
     return true;
   });
 }
@@ -366,6 +394,7 @@ function drawRobot(cam: number) {
     y = -14 - Math.sin(s.x / 40) * 4 + near * 8;
   const fed = cents.some((c) => s.n - c.from > c.last * 0.6);
   maw = [x + 2 * k, y - 12 * k];
+  bot = { x, y: -y, k, m, near, fed };
   set($("robot"), { transform: `translate(${x} ${y}) scale(${k})` });
   $("robot").style.setProperty("--m", String(m));
   set($("eyes"), {
@@ -407,6 +436,7 @@ const GLYPHS = "{}[]()<>=+*/&|!?;:#$%01",
 function light(x: number, y: number, r: number, kind = "") {
   const c0 = Math.floor((x - r) / CW),
     c1 = Math.ceil((x + r) / CW);
+  if (worn.look) glow = glow.filter((g) => s.n - g.n < 150);
   const rings = [0, 1, 2].map((i) => {
     const g = svgEl("g", { class: `lit ${kind}` });
     g.style.animationDelay = `${i * 70}ms`;
@@ -422,6 +452,10 @@ function light(x: number, y: number, r: number, kind = "") {
     real.forEach((row, i) => {
       const t = row.trim();
       if (!t) return;
+      if (worn.look) {
+        glow.push({ x: (c0 + row.search(/\S/)) * CW, y: -l * CH, mid: x, text: t, kind, ring: i, n: s.n });
+        return;
+      }
       const e = svgEl(
         "text",
         {
@@ -435,6 +469,7 @@ function light(x: number, y: number, r: number, kind = "") {
       rings[i]!.g.append(e);
     });
   }
+  if (worn.look) return;
   rings.forEach(({ g, rows }, i) => {
     $("lit").append(g);
     gone(g);
@@ -447,16 +482,25 @@ function light(x: number, y: number, r: number, kind = "") {
     scramble();
   });
 }
+/** The same light for the other looks, by the ticks of the run: what each row says now, and how bright it still is. */
+const glowing = (): View["lit"] =>
+  glow.flatMap(({ x, y, mid, text, kind, ring, n }) => {
+    const age = (s.n - n) / 120 - ring * 0.07,
+      beat = Math.floor(age / 0.055);
+    if (age < 0 || age >= 1) return [];
+    const said = calm.matches || beat >= 6 + ring ? text : text.replace(/\S/g, (_, j: number) => GLYPHS[(j * 7 + y + beat * 5) % GLYPHS.length]!);
+    return [{ x, y, mid, text: said, kind, left: 1 - age }];
+  });
 function leap() {
   light(s.x, -s.y - 20, 56, "it");
-  if (calm.matches) return;
+  if (worn.look || calm.matches) return;
   const e = svgEl("circle", { class: "ring", cx: s.x, cy: -s.y - 18, r: 60 });
   $("fx").append(e);
   gone(e);
 }
 // Characters blown out of the jet for as long as it burns.
 function exhaust() {
-  if (calm.matches || Math.random() > 0.7) return;
+  if (worn.look || calm.matches || Math.random() > 0.7) return;
   const e = svgEl("text", { class: "bit", x: s.x - 12, y: -s.y + 4 }, glyph());
   e.style.setProperty("--dy", `${Math.random() * 44 - 6}px`);
   $("fx").append(e);
@@ -497,9 +541,8 @@ function draw() {
     for (let e; (e = $(k).firstElementChild as SVGElement | null) && Number(e.dataset.end) < cam - 30;) e.remove();
   drawHero();
   const lying = s.dead && !["replaced", "quota", "conflict"].includes(s.dead);
-  set($("hero"), {
-    transform: `translate(${s.x} ${-s.y}) rotate(${lying ? -75 : s.ground ? 0 : Math.max(-12, Math.min(16, -s.vy / 28))})`,
-  });
+  lean = lying ? -75 : s.ground ? 0 : Math.max(-12, Math.min(16, -s.vy / 28));
+  set($("hero"), { transform: `translate(${s.x} ${-s.y}) rotate(${lean})` });
   set($("bat"), {
     transform: `translate(${s.x} ${-s.y})`,
     class: s.tokens < COST ? "low" : "",
@@ -534,11 +577,21 @@ function draw() {
   $("sprint").textContent = `Sprint ${s.sprint + 1}`;
   $("quota").textContent = `${s.merged}/${course.quota(s.sprint)} PRs`;
   $("total").textContent = String(s.total);
+  worn.look?.draw({
+      ...{ s, course, W, H, cam, trail, limbs, bot, crew, lean, taken: got },
+      idle: phase === "ready",
+      under: H * (1 - GROUND),
+      dark: dark.matches,
+      calm: calm.matches,
+      coins: cents.map((c) => c.now),
+      lit: glowing(),
+    });
 }
 
 const taken = (p: Pr, e: SVGElement) => {
   if (p.n || s.bad) light(p.x + p.w / 2, -p.y - 9, s.bad ? 60 : p.n > 1 ? 130 : 85, s.bad ? "bad" : s.ai ? "it" : "");
   const said = s.bad ? "fake" : p.perk;
+  got.set(s.got, { n: s.n, ai: s.ai, bad: s.bad, said: said ? perks[said].said : "" });
   if (!said) return e.remove();
   delete e.dataset.vibe; // no longer the vibecoder's to redraw
   set(e, { transform: `translate(${p.x} ${-p.y - p.h})` });
@@ -579,7 +632,7 @@ function run() {
   left = 0;
   last = performance.now();
   panel("", intro ? LESSONS[Math.max(0, lesson)]![1] : "");
-  for (const k of ["copy", "reseed", "today"]) show(k, false);
+  for (const k of ["copy", "reseed", "today", "look"]) show(k, false);
   show("intro", intro);
   requestAnimationFrame(frame);
 }
@@ -596,7 +649,7 @@ function over() {
   }
   panel(WHY[s.dead], `${report()}${record ? ": new best" : ""}. Press to run again.`);
   $("copy").textContent = "Copy";
-  for (const k of ["copy", "intro", "reseed", "today"]) show(k, true);
+  for (const k of ["copy", "intro", "reseed", "today", "look"]) show(k, true);
 }
 // Follows the lessons; a mistake goes back to the start of the lesson, a missed quota to the first PRs.
 function teach() {
@@ -623,6 +676,7 @@ function ready(title: string, text = `${HOW} Press to start.`) {
   draw();
   show("copy", false);
   show("intro", true);
+  show("look", true);
   panel(title, text);
 }
 function onboarded(title: string, text?: string) {
@@ -661,7 +715,7 @@ for (const type of ["pointerup", "pointercancel"])
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return pause();
   if (!KEYS.includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
-  const button = (e.target as Element).closest?.("button");
+  const button = (e.target as Element).closest?.("button, select");
   if (button && button !== board) return;
   e.preventDefault();
   if (!e.repeat) press();
@@ -700,15 +754,64 @@ $("copy").addEventListener("click", async () => {
   }
 });
 
+// The same run, drawn by one look or another.
+function wear(n: number) {
+  worn = LOOKS[n] ?? LOOKS[0]!;
+  const { make } = worn;
+  if (make && !worn.look) {
+    const canvas = document.createElement("canvas");
+    canvas.ariaHidden = "true";
+    const made = make(canvas, svg, bench);
+    if (!made) return refuse(n);
+    Object.assign(worn, { canvas, look: made });
+    svg.after(canvas);
+    canvas.addEventListener("webglcontextlost", () => refuse(n));
+  }
+  for (const l of LOOKS) l.canvas?.toggleAttribute("hidden", l !== worn);
+  svg.toggleAttribute("hidden", !!worn.look);
+  style.value = String(LOOKS.indexOf(worn));
+}
+/** This look cannot be had here: back to the sketch. */
+function refuse(n: number) {
+  const l = LOOKS[n]!;
+  l.canvas?.remove();
+  l.canvas = l.look = undefined;
+  style.options[n]!.disabled = true;
+  if (worn === l) wear(0);
+  fit();
+}
+const style = $("style") as HTMLSelectElement;
+style.append(...LOOKS.map(({ name }, i) => new Option(name, String(i))));
+style.addEventListener("change", () => {
+  wear(Number(style.value));
+  memory.set(LOOK, LOOKS.indexOf(worn));
+  fit();
+  // Chosen with the mouse or a finger: the next press plays.
+  if (!style.matches(":focus-visible")) board.focus({ preventScroll: true });
+});
+dark.addEventListener("change", () => draw());
+document.fonts.ready.then(() => {
+  for (const l of LOOKS) l.look?.forget?.();
+  draw();
+});
+
 // shortcut: at least 480 units in view, but a wide, short screen sees further ahead; letterbox it before comparing scores online.
-new ResizeObserver(() => {
-  const r = svg.getBoundingClientRect();
-  if (!r.height) return;
-  H = Math.max(250, (VIEW * r.height) / r.width);
-  W = (H * r.width) / r.height;
+function fit() {
+  const w = board.clientWidth,
+    h = board.clientHeight;
+  if (!h) return;
+  H = Math.max(250, (VIEW * h) / w);
+  W = (H * w) / h;
+  if (worn.canvas) {
+    // One of its pixels is a whole number of the screen's.
+    const dot = Math.max(1, Math.round((w * devicePixelRatio) / W / worn.dots));
+    worn.canvas.width = Math.round((w * devicePixelRatio) / dot);
+    worn.canvas.height = Math.round((h * devicePixelRatio) / dot);
+  }
   set(svg, { viewBox: `0 0 ${W} ${H}` });
   draw();
-}).observe(board);
+}
+new ResizeObserver(fit).observe(board);
 
 intro = !memory.get(KNOWN);
 ready(
@@ -717,3 +820,5 @@ ready(
     ? "You are a developer. Merge PRs, mind your tokens, and don’t let the AI replace you. Press to start."
     : undefined,
 );
+wear(memory.get(LOOK));
+fit();

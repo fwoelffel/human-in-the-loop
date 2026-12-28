@@ -33,6 +33,7 @@ One button holds the whole dilemma: a tap is you, a hold is the AI. The theme is
 - Teaches itself on the first run, one thing at a time.
 - Keeps the best score of each course in the browser.
 - Copies a result as text, to paste anywhere.
+- Comes in four styles, for the same course and the same scores: sketch, 16-bit, 32-bit, low poly.
 
 **Lasting limits**
 - One button. A new idea that needs a second one is not for this game.

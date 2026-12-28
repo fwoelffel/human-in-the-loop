@@ -186,6 +186,31 @@ The source of the rules, drawn faint. It lights up in rings around what happens,
 ### Named Rules
 **The Rest Rule.** Before a run, paused or over, nothing moves. "Reduce motion" removes the loops, the ring, the flying coins and the scrambled code.
 
+## The other styles
+
+The "Style" list of the footer redraws the scene, and nothing else: the page around it, the boxes, the signs and the words stay the same. Green is the hand and blue the AI everywhere.
+
+**What they share**
+- **Whole pixels, no smoothing.** The pixel is a whole number of the screen’s, and the course slides as one.
+- **Day and night** follow the system. The backdrop stays paler than the game, and nothing in it looks like an obstacle or a PR.
+- **The code** shows only when it lights up, around a PR taken or a leap: characters on dark squares that hide the backdrop, in the rings and colours of the sketch. Any new style keeps it.
+- **"Reduce motion"** also stills the backdrop, the ghosts of a leap and the sparks of a merge.
+
+**16-bit:** a valley of striped hills, palms and giant chips, by the water.
+- About 320 pixels across, 512 colours, four flat tones for each shape, a dark line around it.
+- Nothing is half-clear or blown up, and only the player leans, a few steps at a time. One pixel in two does for shadows, ghosts and warnings.
+- Letters of its own, 5 by 7 dots (`font.ts`).
+
+**32-bit:** a pier, a city across the water.
+- About one pixel for one unit, 15-bit colours with a 4 by 4 dither, six tones lit from the top left.
+- Water drawn line by line, light added to what is behind.
+
+**Low poly:** a walkway high above a city.
+- Corners snapped to whole pixels, textures bent by the lack of perspective correction, flat light, no outline.
+- What is at depth 0 lands where the sketch draws it: depth is added around the game, never to a box of the rules.
+
+The sprites of the first two are the drawings of the sketch. For them only, `--solid` fills in `src/style.css` what the sketch leaves hollow or draws too dark, and `--tube` gives volume to what is a line there.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -197,7 +222,7 @@ The source of the rules, drawn faint. It lights up in rings around what happens,
 
 ### Don't:
 - **Don't** use blue for the player or green for the AI.
-- **Don't** add an image file to the game: drawings are SVG in `src/art.ts`.
+- **Don't** add an image file to the game: drawings are SVG in `src/art.ts`, the other styles are drawn by code.
 - **Don't** round the corners of the page or give it shadows: that is for the cartoon.
 - **Don't** add a third weight of the typeface.
 - **Don't** put a real brand, product or person in the scene.

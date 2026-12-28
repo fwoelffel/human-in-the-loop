@@ -43,6 +43,7 @@ By hand alone, some jumps are too high. With the AI alone, you are replaced. You
 ## Good to know
 - The first run is an onboarding: each thing comes alone, with a line about it. You can skip it.
 - Escape pauses. So does leaving the window.
+- “Style” redraws it all: the sketch, sprites in 16 or 32 bits, or low polygons. Same course, same scores.
 - Your best scores stay in your browser, one per course. No tracking.
 - It follows the light or dark theme of your system, and “Reduce motion” removes the loops and the flourishes.
 
@@ -62,7 +63,7 @@ Open the address it prints.
 
 checks the code. After a change to the rules, let the solver play more courses: `GAME_COURSES=30 npm test`.
 
-No framework, no image file, no library in the browser: the drawings are SVG written by hand, and the code that scrolls behind them is the source of the game’s own rules. How it is built is in [CLAUDE.md](CLAUDE.md), how it looks in [DESIGN.md](DESIGN.md), and the rules for commits, code and tests in [CONTRIBUTING.md](CONTRIBUTING.md).
+No framework, no image file, no library in the browser: the drawings are SVG written by hand, the sprites are cut out of them, and the code that scrolls behind them is the source of the game’s own rules. How it is built is in [CLAUDE.md](CLAUDE.md), how it looks in [DESIGN.md](DESIGN.md), and the rules for commits, code and tests in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 [MIT](LICENSE)
