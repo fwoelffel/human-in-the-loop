@@ -367,7 +367,8 @@ function teach() {
   }
   const next = LESSONS[lesson + 1];
   if (next && s.ground && s.x >= next[0]) {
-    saves[++lesson] = { ...s };
+    // Full gauges: from a save short of tokens or lead, the lesson could never be passed.
+    saves[++lesson] = { ...s, tokens: 100, lead: 80 };
     panel("", next[1]);
   }
   if (s.x >= ONBOARDED) onboarded("You are onboarded", `${HOW} This run counts. Press to start.`);
