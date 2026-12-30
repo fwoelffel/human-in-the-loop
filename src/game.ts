@@ -413,6 +413,14 @@ board.addEventListener("pointerdown", (e) => {
   if (e.isPrimary && !e.button) press();
 });
 board.addEventListener("contextmenu", (e) => e.preventDefault());
+// On iOS, a long press selects the nearest text, even outside the board. Two fingers still zoom.
+board.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length === 1) e.preventDefault();
+  },
+  { passive: false },
+);
 for (const type of ["pointerup", "pointercancel"] as const)
   addEventListener(type, (e) => {
     if (e.isPrimary) held = false;
