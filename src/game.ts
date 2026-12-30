@@ -290,6 +290,7 @@ function draw() {
   paint({
     ...{ s, course, W, H, cam, trail, crew, bot, taken: got },
     idle: phase === "ready",
+    resting: phase !== "run",
     under: H * (1 - GROUND),
     dark: dark.matches,
     calm: calm.matches,

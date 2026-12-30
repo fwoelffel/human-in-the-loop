@@ -29,6 +29,7 @@ export interface View {
   dark: boolean;
   /** "Reduce motion". */ calm: boolean;
   /** Waiting for the first press. */ idle: boolean;
+  /** No run going on: time to make sprites. */ resting: boolean;
   /** Where the player has been, and whether the AI had the controls. */ trail: [number, number, boolean][];
   bot: { x: number; y: number; k: number; m: number; near: number; fed: boolean };
   crew?: { kind: Visit["kind"]; x: number; y: number; text: string };
@@ -130,7 +131,7 @@ export function makeScene(canvas: HTMLCanvasElement) {
       resting = false; // made again from here, if the game waits
     }
     const rested = resting;
-    resting = v.idle || !!s.dead;
+    resting = v.resting;
     if (resting && !rested) setTimeout(prepare, 100);
     const { look, horizon } = scenery,
       tick = calm ? 0 : s.n,
