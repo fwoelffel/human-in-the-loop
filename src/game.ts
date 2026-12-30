@@ -38,8 +38,10 @@ const WHY: Record<Exclude<Run["dead"], "">, string> = {
   standup: "The stand-up ran over",
   replaced: "Replaced by the AI",
   quota: "Not enough PRs",
+  zeroday: "Exploited by a zero-day",
+  wasp: "Stung by a zero-day",
 };
-// What a bonus or a trap says once picked up, then what the colleagues say.
+// What a bonus or a trap says once picked up, then what the colleagues say, and the breaches.
 const GOT: Record<Perk, string> = {
   coffee: "Coffee: slower",
   tokens: `+${RECHARGE} tokens`,
@@ -65,6 +67,12 @@ const SAID = {
   move: ["Can we do it earlier?", "My flight moved"],
   extend: ["5 more minutes!", "One last slide"],
 };
+const BREACH = {
+  found: ["Zero-day found", "Zero-day: 9.8 out of 10", "Zero-day, since 2009"],
+  open: ["Patch due Monday", "Nobody owns that library", "It was in the changelog", "Do not tell the press"],
+  over: ["Patched. Probably.", "Patched, by a new library"],
+};
+const pick = (l: string[], i: number) => l[i % l.length]!;
 const HOW = "Tap to hop, hold for the AI.";
 const HERO = 125; // where the player stands, from the left edge
 const VIEW = 480; // least width in view
@@ -175,14 +183,13 @@ function visiting(): View["crew"] {
     }
   }
   const visit = course.visit?.(s.x);
-  if (!visit || s.x >= visit.to + 450) return;
+  if (!visit || visit.kind === "breach" || s.x >= visit.to + 450) return;
   const { kind, from, to, n } = visit,
     v = speed(s.x),
     at = s.x - from;
   const lead = kind === "vibe" ? AHEAD * v : drop(v),
     t = Math.min(1, at / (v * 0.9)),
     out = Math.max(0, s.x - to + lead) * 1.6;
-  const pick = (l: string[], i: number) => l[i % l.length]!;
   const next = course.items.findIndex((i) => i.twist && i.x + 60 > s.x),
     it = course.items[next];
   const text =
@@ -199,6 +206,16 @@ function visiting(): View["crew"] {
     x: s.x - 160 + (lead + 160) * t * (2 - t) + out,
     y: -(kind === "vibe" ? -20 : Math.max(-128, 90 - H * GROUND)) - (calm.matches ? 0 : Math.sin(s.n / 14) * 3),
   };
+}
+
+/** What the sign says while a breach is open and a moment after, and the storm that comes and goes with it. */
+function breaching(): View["breach"] {
+  const visit = course.visit?.(s.x);
+  if (visit?.kind !== "breach" || s.x >= visit.to + 450) return;
+  const { from, to, n } = visit;
+  const text =
+    s.x >= to ? pick(BREACH.over, n) : s.x < from + ENTER ? pick(BREACH.found, n) : pick(BREACH.open, n + Math.floor((s.x - from - ENTER) / 700));
+  return { text, storm: Math.min(1, (s.x - from) / 450, (to + 450 - s.x) / 450) };
 }
 
 /** The robot hovers behind, as far as the lead left, and turns nasty as it gains: m goes from 0 (far, friendly) to 1 (here). */
@@ -289,6 +306,7 @@ function draw() {
     bot = chasing();
   paint({
     ...{ s, course, W, H, cam, trail, crew, bot, taken: got },
+    breach: breaching(),
     idle: phase === "ready",
     resting: phase !== "run",
     under: H * (1 - GROUND),

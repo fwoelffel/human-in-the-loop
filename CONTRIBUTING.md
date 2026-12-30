@@ -55,5 +55,5 @@ build: update Vite to 8.5
 1. `npm run check` exits with 0.
 2. After a change to what is seen: play it, by touch and with the keyboard, in light and in dark, with "Reduce motion", on a computer and at 375 × 812, 320 × 568 and 812 × 375. Include Safari.
 3. Every document the change makes wrong is updated in the same commit: `README.md`, `PRODUCT.md`, `DESIGN.md`, `CLAUDE.md`.
-4. If the game no longer looks like the pictures of the README, retake them, in light and in dark: the course of 16 May 2027 (seed 20270516), window of 1000 × 680. `docs/run-*.webp` starts near the end of sprint 2 and lasts 130 frames at 15 a second, encoded with `img2webp -kmin 9 -kmax 30 -lossy -q 40 -d 67`; `docs/still-*.webp` is one of its frames at double density; `docs/cast-*.webp` lines up everything there is, drawn by `src/scene.ts`.
+4. If the game no longer looks like the pictures of the README, retake them, in light and in dark: the course of 7 June 2027 (seed 20270607), window of 1000 × 680. `docs/run-*.webp` starts near the end of sprint 2 and lasts 130 frames at 15 a second, encoded with `img2webp -kmin 9 -kmax 30 -lossy -q 40 -d 67`; `docs/still-*.webp` is one of its frames at double density; `docs/cast-*.webp` lines up everything there is, drawn by `src/scene.ts`.
 5. What was not checked is said in the pull request, or to the person who asked for the change.

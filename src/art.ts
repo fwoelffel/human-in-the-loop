@@ -285,6 +285,59 @@ export const bug = (bake: Bake, step: number) =>
     h.light(2, -8, 13, 0x801830);
   });
 
+/** What a bug turns into in a breach: a centipede, 46 by 14 at its six rings. It faces left, and grows ring by ring. */
+export const centipede = (bake: Bake, step: number, rings = 6) =>
+  bake([-27, -19, 27, 1], (h) => {
+    const p = (step / 12) * TURN,
+      from = 5 - rings * 3.300, // around its middle, whatever its length
+      ring = (i: number): P => [from + i * 6.600, -7.500 + Math.sin(p - i * 1.1) * 0.8];
+    for (let i = rings - 1; i >= 0; i--) {
+      const [x, y] = ring(i),
+        way = Math.cos(p - i * 1.3) * 2,
+        lift = Math.max(0, Math.sin(p - i * 1.3)) * 1.6;
+      for (const side of [-1.8, 1.8]) h.limb([[x + side * 0.6, y + 2], [x + side * 1.7 + way * 0.4, y + 3.400 - lift], [x + side * 1.5 + way, -0.600 - lift]], [0.9, 0.8, 0.5], 0xe07038);
+      // Each ring keeps a bit of the ladybird's shell, and a spike.
+      h.part(`M${x - 4.300} ${y + 2.500}Q${x - 4.800} ${y - 4} ${x - 0.500} ${y - 4.500}L${x + 3} ${y - 7}L${x + 3.200} ${y - 3.500}Q${x + 5} ${y - 1} ${x + 4} ${y + 2.500}Q${x} ${y + 4.500} ${x - 4.300} ${y + 2.500}Z`, i & 1 ? 0xc02848 : 0xf04450, { thick: 1.2 });
+      h.flat(`M${x - 1.500} ${y - 1.200}a1.100 1.100 0 1 0 2.200 0a1.100 1.100 0 1 0 -2.200 0Z`, AMBER);
+    }
+    const [x, y] = [from - 6, -7 + Math.sin(p + 1.1) * 0.6],
+      gape = Math.sin(p * 2) * 0.8;
+    h.line(`M${x} ${y - 4}Q${x - 2} ${y - 9} ${x - 6} ${y - 8 + gape}M${x + 2} ${y - 4}Q${x + 2} ${y - 10} ${x - 2} ${y - 10.500 + gape}`, 0xe07038, 0.9);
+    h.part(`M${x + 4} ${y + 3}Q${x - 2} ${y + 5.500} ${x - 5} ${y + 1.500}Q${x - 6} ${y - 4} ${x - 0.500} ${y - 5}Q${x + 5} ${y - 5} ${x + 4} ${y + 3}Z`, 0x4a1a48, { thick: 1.1 });
+    h.part(`M${x - 4} ${y + 1}Q${x - 9} ${y + 1 - gape} ${x - 7} ${y + 6}Q${x - 5.500} ${y + 4} ${x - 1.500} ${y + 4}Z`, 0xf0dcc0, { thick: 0.6 });
+    for (const [dx, dy, r] of [[-3.200, -1.500, 1.500], [0.200, -2.500, 1.100]] as const) {
+      h.flat(`M${x + dx - r} ${y + dy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`, 0xfff0a0);
+      h.light(x + dx, y + dy, r * 6, 0xff5020);
+    }
+    h.light(0, -7, 8 + rings * 4, 0xc86028);
+  });
+
+/** What a breach sends from the sky: a wasp gone wrong, 30 by 24 around its middle. It faces left. */
+export const wasp = (bake: Bake, beat: number) =>
+  bake([-18, -15, 18, 15], (h) => {
+    const flap = Math.sin(beat * TURN);
+    // Torn wings, the far one first.
+    for (const [x, turn, c] of [[3, 0.45, 0x8878b8], [-1, 0, 0xc8d0f0]] as const)
+      h.at(x, -3, () => h.part("M0 0Q-1 -8 5 -10.500L8 -9L9.500 -11L13 -8.500L12 -6.500L14 -4.500Q8 0 0 0Z", c, { thick: 0.8 }), turn - 0.25 + flap * 0.4, 0.95, 0.9 + flap * 0.15);
+    // Legs that hang, and hook.
+    for (const [x, d] of [[-6, 0], [-3, 1], [0, 2]] as const) h.line(`M${x} 2Q${x - 3} ${5 + flap * 0.4} ${x - 1} ${8 - d * 0.6}L${x - 3.500} ${10.500 - d * 0.7}`, 0x4a1a48, 1.3);
+    // The belly, curled under, its rings and its sting.
+    h.part("M8.500 8L5 12.500L6 6Z", 0xf0dcc0, { thick: 0.6 });
+    h.part("M0 -3Q8 -7 13 -2Q16.500 4 10.500 9Q7 10.500 5.500 7.500Q8 4.500 4.500 3Q0 3 0 -3Z", 0xffa028, { thick: 1.4 });
+    h.line("M5 -4.500Q7.500 -1 5.500 3M9.500 -4Q11 0 8 4.500M14 1Q11.500 3 8.500 7", 0x34123c, 2);
+    // The chest, spiked, then the head: three eyes, and jaws.
+    h.part("M-7 -4L-5.500 -8L-3 -5.500L-0.500 -8.500L1.500 -4Q4 1 0 3.500Q-6 5 -8 1Z", 0xb01c40, { thick: 1.3 });
+    h.part("M-6 -5Q-12 -8.500 -14 -3Q-14.500 2.500 -9 3.500Q-4.500 2 -6 -5Z", 0x4a1a48, { thick: 1.1 });
+    h.line(`M-10 -6Q-11 -11 -15 ${-11 + flap * 0.4}M-8 -6Q-8 -12 -11.500 ${-13 + flap * 0.4}`, 0x7a2444, 0.9);
+    h.part("M-13 1Q-17 3 -14.500 7.500Q-13.500 4.500 -10 3.500Z", 0xf0dcc0, { thick: 0.6 });
+    h.part("M-9 3Q-11 5 -8.500 8Q-8 5 -6.500 3Z", 0xf0dcc0, { thick: 0.6 });
+    for (const [x, y, r] of [[-11.500, -2, 1.700], [-8, -3.200, 1.300], [-9, 0.500, 0.900]] as const) {
+      h.flat(`M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`, 0xfff0a0);
+      h.light(x, y, r * 6, 0xff5020);
+    }
+    h.light(3, 0, 20, 0xa03c18);
+  });
+
 const led = (h: Hand, x: number, y: number, c: number, r = 4) => {
   h.dot(x, y, c, 2, 1);
   h.light(x + 0.5, y, r, c);

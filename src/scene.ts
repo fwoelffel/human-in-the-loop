@@ -4,18 +4,19 @@
  * and a wet road that hands it back. `draw` depends on what it is given and nothing else: what moves by itself follows
  * the ticks of the run.
  */
-import { BUG, COFFEE, COST, JUMP, MOVED, SIGHT, SPRINT, bugX, settled, speed, turned, type Course, type Perk, type Run, type Visit } from "./rules.ts";
+import { COFFEE, COST, JUMP, MOVED, SIGHT, SPRINT, bugBox, pacing, settled, speed, turned, type Course, type Perk, type Obstacle, type Run } from "./rules.ts";
 import { typeset } from "./font.ts";
 import { canvasOf, css, hex, mix, some, wrap, type Rgb, type Sprite } from "./pixels.ts";
 import * as art from "./art.ts";
 import { bayer, halo, makeKit, tone, type Picture } from "./kit.ts";
-import { WIDE, hologram, makeScenery, type Layer, type Scenery } from "./scenery.ts";
+import { WIDE, hologram, lightning, makeScenery, type Layer, type Scenery } from "./scenery.ts";
 
 const REACH = 11, // characters of code lit up on each side
   { hand: GREEN, ai: BLUE, fake: PINK } = art.INKS,
   AMBER = 0xffb648,
   RED = 0xff4a48,
   WHITE = 0xfff4fa,
+  BOLTS = 5, // shapes of lightning
   DARK: Rgb = [20, 12, 44];
 
 /** What game.ts tells about a run, at each picture. The scene draws it, and decides nothing. */
@@ -32,7 +33,8 @@ export interface View {
   /** No run going on: time to make sprites. */ resting: boolean;
   /** Where the player has been, and whether the AI had the controls. */ trail: [number, number, boolean][];
   bot: { x: number; y: number; k: number; m: number; near: number; fed: boolean };
-  crew?: { kind: Visit["kind"]; x: number; y: number; text: string };
+  crew?: { kind: "vibe" | "exec"; x: number; y: number; text: string };
+  /** The breach under way: what its sign says, and how hard the storm rages, up to 1. */ breach?: { text: string; storm: number };
   coins: { x: number; y: number; k: number; a: number }[];
   /** What was picked up, by its place in the course: when, by whom, and what it did. */
   taken: Map<number, { n: number; ai: boolean; bad: boolean; said: string }>;
@@ -99,7 +101,14 @@ export function makeScene(canvas: HTMLCanvasElement) {
       return { c: out, x: one.y, y: one.c.width - one.x + Math.round(9 * k), lights: [] };
     });
   const machine = (m: number, fed: boolean, hum: number) => known(`robot ${m} ${fed} ${hum}`, () => art.robot(makeKit(k * (0.8 + m * 0.9)), m, fed, hum));
-  const insect = (step: number, back: boolean) => known(`bug ${step} ${back}`, () => (back ? mirrored(art.bug(bake, step)) : art.bug(bake, step)));
+  /** `rings` is how far a centipede has grown: none for a mere bug, up to 6. */
+  const insect = (step: number, back: boolean, rings = 0) =>
+    known(`bug ${step} ${back} ${rings}`, () => {
+      const one = rings ? art.centipede(bake, step, rings) : art.bug(bake, step);
+      return back ? mirrored(one) : one;
+    });
+  const bolt = (i: number) => known(`bolt ${i}`, () => ({ ...lightning(scenery.horizon, i), lights: [] }));
+  const wasp = (beat: number) => known(`wasp ${beat}`, () => art.wasp(bake, beat / 6));
   const colleague = (kind: "vibe" | "exec", beat: number) => known(`${kind} ${beat}`, () => art[kind](bake, beat));
   /** Makes what moves, one sprite at a time, while the game waits: a run then hardly ever has to. */
   const prepare = () => {
@@ -126,6 +135,9 @@ export function makeScene(canvas: HTMLCanvasElement) {
         ...Array.from({ length: 104 }, (_, i) => () => machine(1 - (i >> 3) / 12, false, (i & 7) / 8)),
         ...Array.from({ length: 24 }, (_, i) => () => colleague(i & 1 ? "vibe" : "exec", (i >> 1) / 12)),
         ...Array.from({ length: 24 }, (_, i) => () => insect(i >> 1, !(i & 1))),
+        ...Array.from({ length: 34 }, (_, i) => () => insect(i < 24 ? i >> 1 : 0, !(i & 1), i < 24 ? 6 : (i - 22) >> 1)),
+        ...Array.from({ length: 6 }, (_, i) => () => wasp(i)),
+        ...Array.from({ length: BOLTS }, (_, i) => () => bolt(i)),
         ...[...art.postures.keys()].map((name) => () => player(name, false, "open", false)),
       ]; // the last one first
       resting = false; // made again from here, if the game waits
@@ -180,7 +192,27 @@ export function makeScene(canvas: HTMLCanvasElement) {
       for (let x = -wrap(left * pace + ((drift ?? 0) * tick) / 120, WIDE); x < w; x += WIDE) g.drawImage(c, x, y);
     };
     g.drawImage(scenery.sky, 0, 0);
+    // One flash at most every 170 ticks, that only fades: nothing that strobes.
+    const storm = v.breach?.storm ?? 0,
+      slot = Math.floor(tick / 170),
+      flash = !calm && storm > 0.6 && some(slot * 7 + 3) < 0.75 ? Math.max(0, 1 - (tick % 170) / 36) : 0;
     for (const [i, layer] of scenery.layers.entries()) {
+      if (i === scenery.towers && storm) {
+        // The storm rolls in from above, over the sky and its clouds. Lightning lights them, then falls behind the towers.
+        g.globalAlpha = storm;
+        g.drawImage(scenery.storm.sky, 0, 0);
+        g.globalAlpha = 1;
+        const { clouds } = scenery.storm;
+        slide({ ...clouds, y: clouds.y - Math.round((1 - storm) * clouds.c.height) });
+        if (flash) {
+          const one = bolt(slot % BOLTS),
+            x = Math.round((0.12 + some(slot + 50) * 0.8) * w);
+          shine(x, Math.round(horizon * 0.35), Math.round(horizon * 0.9), 0xc890ff, flash);
+          g.globalAlpha = Math.min(1, flash * 1.5);
+          g.drawImage(one.c, x - one.x, 0);
+          g.globalAlpha = 1;
+        }
+      }
       if (i === scenery.ghosts) {
         const beat = (Math.floor(tick / 7) % 16) / 2,
           fish = known(`carp ${beat}`, () => ({ ...hologram(scenery.big, beat), lights: [] })),
@@ -217,6 +249,24 @@ export function makeScene(canvas: HTMLCanvasElement) {
     for (let x = -wrap(left * 0.55, 64); x < w; x += 64) fill(mix(paint, hex(look.wet), 0.35), x, horizon + Math.round(deep * 0.5), 30, 2);
     fill(tone(hex(look.near), 0.34), 0, horizon, w, 1);
     g.drawImage(scenery.veil, 0, 0);
+
+    if (storm) {
+      // The whole street darkens, to violet for red monsters to stand out, but nothing of what is played; lightning gives it back for a moment.
+      g.globalAlpha = storm * (1 - flash * 0.7);
+      g.globalCompositeOperation = "multiply";
+      fill(dark ? [132, 104, 168] : [104, 80, 140], 0, 0, w, ground);
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      if (!calm)
+        for (let i = 0; i < 34 * storm; i++) {
+          // Embers.
+          const t = (tick / (260 + some(i) * 200) + some(i + 40)) % 1,
+            x = wrap(some(i + 80) * 1400 - left * 0.5 + Math.sin(t * 9 + i) * 8, w);
+          g.globalAlpha = (1 - t) * 0.9;
+          fill(i % 3 ? [255, 132, 60] : [255, 206, 120], x, Math.round(ground - 4 - t * horizon * 0.9), i % 4 ? 1 : 2, i % 4 ? 1 : 2);
+        }
+      g.globalAlpha = 1;
+    }
 
     // The walkway, open where a conflict is.
     const items = course.items.filter((i) => i.x + i.w + 60 > cam && i.x - MOVED < end),
@@ -288,12 +338,21 @@ export function makeScene(canvas: HTMLCanvasElement) {
       fill(DARK, px - half, ground + 1, half * 2, 2);
       g.globalAlpha = 1;
     };
-    const bug = (spot: number) => {
-      const x = bugX(spot, s.n),
-        back = Math.cos(s.n / 22 + spot) > 0,
-        step = Math.floor(s.n / 2.5) % 12;
-      shadow(on(x + BUG / 2), x + BUG / 2, 11);
-      put(insect(step, back), on(x + BUG / 2), ground + 1);
+    const bug = (it: Obstacle) => {
+      const [left, bottom, wide, tall] = bugBox(it, s),
+        x = left + wide / 2,
+        back = Math.cos(pacing(it, s.n)) > 0,
+        step = Math.floor(s.n / 2.5) % 12,
+        p = it.mutant ? settled(it, s.x) : 0;
+      if (it.kind === "wasp") {
+        // Its shadow comes first, then it dives from the sky, and flies off to the left.
+        shadow(on(x), x, 6 + 8 * p);
+        return put(wasp((tick >> 1) % 6), on(x), up(bottom + tall / 2 + H * (1 - p) ** 2));
+      }
+      const growing = p > 0 && p < 1 && !calm;
+      shadow(on(x), x, 11 + 12 * p);
+      if (growing) shine(on(x), up(8), Math.round((20 + 26 * Math.sin(p * Math.PI)) * k), RED);
+      put(growing ? insect(0, back, Math.ceil(p * 5)) : insect(step, back, p && 6), on(x), ground + 1);
     };
     /** A calendar event, hanging from the sky: a banner of lamps that nobody declined. */
     const event = (x: number, wide: number, b: number, title: string, c: number) => {
@@ -345,7 +404,7 @@ export function makeScene(canvas: HTMLCanvasElement) {
     for (const it of items) {
       const { x, w: wide, kind } = it;
       if (kind === "standup") event(x, wide, 92, "Stand-up", 0xff8a5c);
-      if (kind === "bug" || kind === "standup") bug(it.bug!);
+      if (it.bug) bug(it);
       else if (kind === "meeting") {
         const p = it.twist ? settled(it, s.x) : 1,
           q = 1 - p;
@@ -549,10 +608,27 @@ export function makeScene(canvas: HTMLCanvasElement) {
       word(text, l + (bw >> 1), t + (bh >> 1) + 1, WHITE, { bold: true, size: loud });
     }
 
-    if (dark && !calm) {
-      // A thin rain, that catches the light.
+    // A breach: a sign over the street, between two lamps.
+    if (v.breach) {
+      const bw = typeset(v.breach.text, { bold: true }).length * loud + 50,
+        bh = 8 * loud + 13,
+        [l, t] = [(w - bw) >> 1, 6],
+        much = 0.7 + 0.3 * Math.sin(tick / 20);
+      glass(l, t, bw, bh, RED);
+      for (const x of [l + 12, l + bw - 13]) {
+        shine(x, t + (bh >> 1), 26, RED, much);
+        // A warning sign: a triangle, and its mark.
+        for (let i = 0; i < 9; i++) fill(hex(AMBER), x - (i >> 1), t + (bh >> 1) - 5 + i, (i >> 1) * 2 + 1, 1);
+        fill(DARK, x, t + (bh >> 1) - 2, 1, 3);
+        fill(DARK, x, t + (bh >> 1) + 2, 1, 1);
+      }
+      word(v.breach.text, w >> 1, t + (bh >> 1) + 1, WHITE, { bold: true, size: loud });
+    }
+
+    if ((dark || storm) && !calm) {
+      // A thin rain, that catches the light; a downpour in a storm.
       g.fillStyle = "rgb(214 200 255 / .26)";
-      for (let i = 0; i < 60; i++) {
+      for (let i = dark ? 0 : 60; i < 60 + 130 * storm; i++) {
         const y = wrap(some(i + 60) * 700 + tick * (2.6 + some(i) * 1.4), ground + 16) - 10,
           x = wrap(some(i + 120) * 1400 - left * 0.8 - y * 0.2, w);
         g.fillRect(x, y, 1, Math.min(7, ground - y));

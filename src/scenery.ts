@@ -141,11 +141,11 @@ export function makeScenery(w: number, h: number, ground: number, dark: boolean)
     pen.putImageData(image, 0, 0);
   }
   // Clouds, lit from below by the city: flat tones and clean edges, as on a cel.
-  const bank = (y: number, tall: number, much: number, pace: number, drift: number, seed: number) => {
+  const bank = (y: number, tall: number, much: number, pace: number, drift: number, seed: number, cloud = look.cloud, below = dark): Layer => {
     const c = canvasOf(WIDE, tall),
       pen = c.getContext("2d")!,
       image = pen.createImageData(WIDE, c.height),
-      tones = look.cloud.map(hex),
+      tones = cloud.map(hex),
       // Waves that meet at both ends of the strip.
       wave = (x: number, y: number) => [2, 3, 5, 9, 14, 23].reduce((sum, n, i) => sum + Math.sin((x / WIDE) * n * Math.PI * 2 + some(seed + i) * 7 + y * (0.05 + i * 0.035)) / (i * 0.7 + 1.4), 0);
     for (let py = 0; py < c.height; py++)
@@ -156,14 +156,28 @@ export function makeScenery(w: number, h: number, ground: number, dark: boolean)
         if (thick < 0) continue;
         // The edge is lit: from below at night, from the sun at dusk.
         const lit = 1 - Math.min(1, thick * 1.5),
-          one = Math.floor(Math.min(0.999, lit * 0.62 + (dark ? t : 1 - t) * 0.42) * 5);
+          one = Math.floor(Math.min(0.999, lit * 0.62 + (below ? t : 1 - t) * 0.42) * 5);
         image.data.set([...tones[Math.max(0, one)]!, 255], (py * WIDE + x) * 4);
       }
     pen.putImageData(image, 0, 0);
-    layers.push({ c, y: Math.round(y - tall / 2), pace, drift });
+    return { c, y: Math.round(y - tall / 2), pace, drift };
   };
-  bank(horizon * 0.2, 30 * big, 0.02, 0.012, 1.4, 40);
-  bank(horizon * 0.46, 58 * big, 0.2, 0.02, 0.8, 7);
+  layers.push(bank(horizon * 0.2, 30 * big, 0.02, 0.012, 1.4, 40), bank(horizon * 0.46, 58 * big, 0.2, 0.02, 0.8, 7));
+  const towers = layers.length;
+
+  // The sky of a breach: embers at the horizon, under a ceiling of clouds.
+  const storm = { sky: canvasOf(w, horizon), clouds: bank(horizon * 0.08, horizon * 0.86, 0.75, 0.03, 26, 21, [0x140a1e, 0x24102a, 0x3e1630, 0x6c2030, 0xa83c34], true) };
+  {
+    const pen = storm.sky.getContext("2d")!,
+      image = pen.createImageData(storm.sky.width, storm.sky.height),
+      steps = [0x1c0c24, 0x34102c, 0x5c1830, 0x942830, 0xd04c30, 0xf88440].map(hex);
+    for (let y = 0; y < storm.sky.height; y++)
+      for (let x = 0; x < storm.sky.width; x++) {
+        const at = Math.floor((y / horizon) * 20 + bayer(x, y)) / 4;
+        image.data.set([...mix(steps[Math.min(5, Math.floor(at))]!, steps[Math.min(5, Math.floor(at) + 1)]!, at % 1), 255], (y * storm.sky.width + x) * 4);
+      }
+    pen.putImageData(image, 0, 0);
+  }
 
   /** Rows of windows, some whole floors lit. */
   const windows = (s: Strip, x: number, y: number, wide: number, tall: number, stone: Rgb, fog: number, seed: number, [gx, gy, ww, wh]: [number, number, number, number], share: number) => {
@@ -509,7 +523,7 @@ export function makeScenery(w: number, h: number, ground: number, dark: boolean)
   dig(tone(edge, 0.5), 0, 9, TILE);
   dig(tone(edge, -0.2), 0, 10, TILE);
 
-  return { look, sky, layers, ghosts, front, signs, veil, horizon, soil, tile: TILE, big };
+  return { look, sky, storm, layers, towers, ghosts, front, signs, veil, horizon, soil, tile: TILE, big };
 }
 export type Scenery = ReturnType<typeof makeScenery>;
 
@@ -547,4 +561,29 @@ export function hologram(big: number, beat: number): Sprite {
   }
   pen.putImageData(image, 0, 0);
   return { c, x: long >> 1, y: tall >> 1 };
+}
+
+/** A bolt of lightning down to the roofs, `tall` pixels high, with a branch or two. */
+export function lightning(tall: number, seed: number): Sprite {
+  const wide = Math.round(tall * 0.9),
+    c = canvasOf(wide, tall),
+    pen = c.getContext("2d")!;
+  const run = (from: number, y: number, to: number, lean: number, thick: number, n: number) => {
+    let x = from;
+    for (let j = 0; y < to; j++) {
+      const long = 5 + Math.floor(some(n + j) * 9),
+        next = x + (some(n + j * 3 + 1) - 0.5 + lean) * long * 1.8;
+      for (let i = 0; i < long && y < to; i++, y++) {
+        const px = Math.round(x + ((next - x) * i) / long);
+        pen.fillStyle = "rgb(214 130 255)";
+        pen.fillRect(px - 1, y, thick + 2, 1);
+        pen.fillStyle = "#fff";
+        pen.fillRect(px, y, thick, 1);
+      }
+      x = next;
+      if (thick > 1 && some(n + j * 5 + 2) > 0.74) run(x, y, Math.min(to, y + tall * 0.3), some(n + j) > 0.5 ? 0.55 : -0.55, 1, n + j * 17 + 9);
+    }
+  };
+  run(wide / 2, 0, tall, 0, 2, seed * 101 + 5);
+  return { c, x: wide >> 1, y: 0 };
 }

@@ -15,7 +15,7 @@ Nothing to install, no account. Touch, mouse or space bar.
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/still-light.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/run-dark.webp">
-    <img src="docs/run-light.webp" alt="A developer runs through a neon city, a robot in a red tie behind. A vibecoder on a flying board wonders at their reviews. They let the AI jump over merge conflicts for them, and tokens fly off. A coffee slows time, then an executive in a flying armchair makes a meeting longer.">
+    <img src="docs/run-light.webp" alt="A developer runs through a neon city, a robot in a red tie behind. An executive in a flying armchair makes a meeting longer. They let the AI jump over burning servers for them, and tokens fly off. Then a zero-day is found: a storm turns the sky red, a monstrous wasp flies by under them, and a ladybird grows into a centipede.">
   </picture>
 </a>
 
@@ -32,12 +32,13 @@ By hand alone, some jumps are too high. With the AI alone, you are replaced. You
 - **One course a day.** The same for everyone, drawn from the date. Compare scores with your colleagues, or draw a new seed and play that one again and again.
 - **Everything that can go wrong.** Bugs, merge conflicts, legacy code, production on fire, tech debt, meetings, and the stand-up that runs over.
 - **Colleagues who want to help.** From the second sprint, a vibecoder spoils your green PRs, unless you picked up a review. A C-level adds, moves and extends meetings, right in front of you.
+- **Zero-days.** From the second sprint too, a breach brings a storm over the city, turns bugs into centipedes, to hop over, and sends wasps from the sky, to run under.
 - **What keeps you going.** Coffee slows time, coins are tokens, reviews hold the AI off.
 - **What does not.** A sparkling PR is hallucinated, and takes one away. A pile of pages floods your context, and you no longer see ahead.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/cast-dark.webp">
-  <img src="docs/cast-light.webp" alt="Everything in the game, named: bug, merge conflict, legacy code, production down, tech debt, meeting and stand-up; then vibecoder, C-level, PR, pile of PRs, coffee, tokens, review, hallucinated PR and context.">
+  <img src="docs/cast-light.webp" alt="Everything in the game, named: bug, merge conflict, legacy code, production down, tech debt, meeting and stand-up; then vibecoder, C-level, PR, pile of PRs, coffee, tokens, review, hallucinated PR and context; then, under a storm, centipede and wasp.">
 </picture>
 
 ## Good to know

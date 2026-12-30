@@ -51,6 +51,7 @@ One button holds the whole dilemma: a tap is you, a hold is the AI. The theme is
 - **Sprint**: a stretch of course. **Quota**: the PRs it asks for.
 - **Course**: what a seed draws. **Run**: one try at it.
 - **Visit**: a colleague dropping by, the **vibecoder** or the **C-level**.
+- **Breach**: a zero-day, open for a while. It turns bugs into **centipedes** and sends **wasps**.
 
 ## Brand Commitments
 

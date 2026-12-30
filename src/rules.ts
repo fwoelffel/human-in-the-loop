@@ -4,7 +4,7 @@
  * plays them (rules.test.ts). Distances are in the drawing's units; heights go
  * up from the ground line; time is counted in ticks of `DT` seconds.
  */
-export type Kind = "bug" | "conflict" | "legacy" | "prod" | "meeting" | "debt" | "standup";
+export type Kind = "bug" | "conflict" | "legacy" | "prod" | "meeting" | "debt" | "standup" | "wasp";
 export type Perk = "coffee" | "tokens" | "review" | "fake" | "context";
 /** x, bottom, width, height. */
 export type Box = [number, number, number, number];
@@ -13,7 +13,8 @@ export interface Obstacle {
   x: number;
   w: number;
   hits: Box[];
-  /** Where a bug paces. */ bug?: number;
+  /** Where a bug paces, or a wasp meets the player. */ bug?: number;
+  /** Bred by a breach: a bug is then a centipede. */ mutant?: boolean;
   /** What the C-level did to a meeting. */ twist?: (typeof TWISTS)[number];
 }
 /** A PR worth `n`, or a bonus or a trap (`perk`, worth none). */
@@ -26,10 +27,10 @@ export interface Pr {
   perk?: Perk;
   /** The vibecoder spoils it. */ vibe?: boolean;
 }
-/** A colleague dropping by, between two distances. */
+/** A colleague dropping by, or a breach, between two distances. */
 export interface Visit {
   n: number;
-  kind: "vibe" | "exec";
+  kind: (typeof VISITS)[number];
   from: number;
   to: number;
 }
@@ -51,7 +52,7 @@ export interface Run {
   buffer: number;
   coyote: number;
   i: number;
-  dead: "" | Kind | "replaced" | "quota";
+  dead: "" | Kind | "zeroday" | "replaced" | "quota";
   press: number;
   ai: boolean;
   tokens: number;
@@ -108,16 +109,27 @@ const KINDS: [number, Kind][] = [
 // A bug paces around its spot, by the tick, so every run of a course meets it at the same place.
 export const PACE = 14,
   BUG = 16;
-export const bugX = (at: number, n: number) => at + PACE * Math.sin(n / 22 + at);
+// What a breach breeds is slower. A hop clears a centipede, with as much time to press as for legacy code; a wasp leaves room to run under.
+// The wasp flies to the left, by the player's own distance: it is over its spot when the player is under it.
+export const CENTIPEDE = 46,
+  WASP = 30,
+  FLIGHT = 0.5; // the wasp's pace, as a share of the player's
+export const pacing = (it: Obstacle, n: number) => n / (it.mutant ? 60 : 22) + it.bug!;
+export const bugBox = (it: Obstacle, { n, x: at }: Pick<Run, "n" | "x">): Box => {
+  if (it.kind === "wasp") return [it.bug! + (it.bug! + WASP / 2 - at) * FLIGHT, 54 + 4 * Math.sin(n / 15), WASP, 24];
+  const x = it.bug! + PACE * Math.sin(pacing(it, n));
+  return it.mutant ? [x, 0, CENTIPEDE, 14] : [x, 0, BUG, 20];
+};
 const dice = (a: number) => () => {
   a = (a + 0x6d2b79f5) | 0;
   let t = Math.imul(a ^ (a >>> 15), 1 | a);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-// From sprint 2 on, colleagues drop by at random: who, when and for how long comes from the seed.
+// From sprint 2 on, colleagues drop by and breaches open at random: which, when and for how long comes from the seed.
 // A visit meddles with the course from ENTER units after it starts: the time to ride in and get ahead of the player.
 export const ENTER = 650;
+export const VISITS = ["vibe", "exec", "breach"] as const;
 function makeVisits(seed: number) {
   const rnd = dice(seed ^ 0x5eed),
     visits: Visit[] = [];
@@ -126,10 +138,11 @@ function makeVisits(seed: number) {
   return (x: number) => {
     while (end <= x + 4000) {
       const from = end + 500 + rnd() ** 2 * 5000; // often soon after the last one, sometimes after a long calm
-      end = from + ENTER + 700 + rnd() * 800;
+      const kind = VISITS[Math.floor(rnd() * VISITS.length)]!;
+      end = from + ENTER + (kind === "breach" ? 1300 : 700) + rnd() * 800; // a breach is long enough for a few bugs
       visits.push({
         n: visits.length,
-        kind: rnd() < 0.5 ? "vibe" : "exec",
+        kind,
         from,
         to: end,
       });
@@ -140,7 +153,7 @@ function makeVisits(seed: number) {
 // The vibecoder rides AHEAD seconds before the player and spoils the green PRs marked `vibe`, unless a review was picked up in the sprint.
 export const AHEAD = 0.75,
   turned = (p: Pr, s: Pick<Run, "x" | "guard">) => !!p.vibe && !s.guard && s.x + AHEAD * speed(s.x) >= p.x + p.w / 2;
-// The C-level adds, moves or extends meetings (`twist`): settled(it, x) goes from 0 to 1 as the player gets near. Only the drawing waits, the rules use the final place.
+// The C-level adds, moves or extends meetings (`twist`), a breach breeds bugs and mutates them: settled(it, x) goes from 0 to 1 as the player gets near. Only the drawing waits, the rules use the final place.
 export const TWISTS = ["add", "move", "extend"] as const;
 export const MOVED = 170,
   drop = (v: number) => Math.min(v * 1.05, 300);
@@ -149,11 +162,13 @@ export const settled = (it: Obstacle, x: number) => {
   return Math.max(0, Math.min(1, (x - it.x + drop(v)) / (v * 0.2)));
 };
 // hits: [x, bottom, width, height]
-export function obstacle(kind: Kind, x: number, gap: number) {
-  const it = (w: number, hits: Box[] = [], bug?: number): Obstacle => ({ kind, x, w, hits, bug });
+export function obstacle(kind: Kind, x: number, gap: number, mutant = false) {
+  const it = (w: number, hits: Box[] = [], bug?: number): Obstacle => ({ kind, x, w, hits, bug, mutant: mutant && !!bug });
   switch (kind) {
     case "bug":
-      return it(BUG + 2 * PACE, [], x + PACE);
+      return it((mutant ? CENTIPEDE : BUG) + 2 * PACE, [], x + PACE);
+    case "wasp":
+      return it(WASP + 2 * PACE, [], x + PACE);
     case "conflict":
       return it(gap);
     case "legacy":
@@ -165,7 +180,7 @@ export function obstacle(kind: Kind, x: number, gap: number) {
     case "meeting":
       return it(80, [[x, 50, 80, 900]]);
     case "standup":
-      return it(80, [[x, 92, 80, 900]], x + 32);
+      return it(80, [[x, 92, 80, 900]], x + (mutant ? 16 : 32));
   }
 }
 // The first run ever: each thing comes alone, with a line about it. Sprint 1 ends at SPRINT, as in a real course.
@@ -243,7 +258,8 @@ export function makeCourse(seed: number): Course {
           x = end + room,
           open = KINDS.filter((k) => k[0] <= x),
           twist = meddles(x, "exec") && rnd() < 0.65,
-          kind = twist ? "meeting" : open[Math.floor(rnd() * open.length)][1];
+          breach = meddles(x, "breach"),
+          kind = twist ? "meeting" : breach && rnd() < 0.8 ? (rnd() < 0.5 ? "bug" : "wasp") : open[Math.floor(rnd() * open.length)][1];
         const pick = rnd(),
           low = end + room * 0.45,
           soon = visit(low + 500);
@@ -257,7 +273,7 @@ export function makeCourse(seed: number): Course {
           const t = TRAPS.filter((t) => t[0] <= end);
           if (t.length) pr(end + room * 0.45, 54, 24, 0, t[Math.floor(rnd() * t.length)][1]);
         }
-        const it = obstacle(kind, x, kind === "conflict" ? v * (0.25 + rnd() * 0.35) : 0);
+        const it = obstacle(kind, x, kind === "conflict" ? v * (0.25 + rnd() * 0.35) : 0, breach);
         if (twist) {
           it.twist = TWISTS[Math.floor(rnd() * 3)];
           if (it.twist === "extend") it.w = it.hits[0][2] = 150;
@@ -378,9 +394,9 @@ export function step(s: Run, held: boolean, course: Course) {
     else s.lead = Math.min(100, s.lead + BACK);
   }
   s.lead -= (CREEP + s.sprint * 0.2) * DT;
-  const hits: Box[] = it.bug ? [...it.hits, [bugX(it.bug, s.n), 0, BUG, 20]] : it.hits;
-  if (hits.some(([x, b, w, h]) => s.x + HALF > x && s.x - HALF < x + w && s.y < b + h && s.y + TALL > b))
-    s.dead = it.kind;
+  const hit = ([x, b, w, h]: Box) => s.x + HALF > x && s.x - HALF < x + w && s.y < b + h && s.y + TALL > b;
+  if (it.bug && hit(bugBox(it, s))) s.dead = it.mutant && it.kind !== "wasp" ? "zeroday" : it.kind;
+  else if (it.hits.some(hit)) s.dead = it.kind;
   else if (s.lead <= 0) s.dead = "replaced";
   else if (s.x >= (s.sprint + 1) * SPRINT) {
     if (s.merged < course.quota(s.sprint)) s.dead = "quota";

@@ -90,7 +90,7 @@ The colours of the page are `light-dark()` pairs in `:root` (`src/style.css`) an
 
 ### Tertiary
 - **Trap** (`scene-trap`): a hallucinated or spoilt PR, and what it takes away.
-- **Red**: bugs, conflicts, tokens running out, the robot’s tie, and the glow on the left edge as it gains.
+- **Red**: bugs, breaches, conflicts, tokens running out, the robot’s tie, and the glow on the left edge as it gains.
 - **Amber**: meetings, coffee and what is left of it, and the hatching on the ground where a meeting is about to land.
 
 ### Neutral
@@ -104,7 +104,7 @@ The colours of the page are `light-dark()` pairs in `:root` (`src/style.css`) an
 
 **The Dark Outline Rule.** Characters and things keep a dark outline, day and night, and each part an ink line of its own colour. The scenery has none.
 
-**The Haze Rule.** The night is never black: shadows are violet, the haze is pink, and there is a lamp behind every other window. The backdrop is mixed with that haze; what is played is not. Nothing in it looks like an obstacle or a PR.
+**The Haze Rule.** The night is never black, but for the sky of a breach: shadows are violet, the haze is pink, and there is a lamp behind every other window. The backdrop is mixed with that haze; what is played is not. Nothing in it looks like an obstacle or a PR.
 
 ## Typography
 
@@ -171,6 +171,11 @@ Square, framed, on `sheet`; `hover` when pointed at. The keyboard adds a 3px `ac
 ### Obstacles
 On the ground to be jumped, or hanging from above to be passed under. The drawing fills its box in the rules, bar a few flames.
 
+In a breach, a bug grows into a **centipede** as the player gets near, ring by ring: three times as long, lower and slower, each ring a piece of the ladybird’s shell with a spike. A **wasp** dives from the sky, its shadow first, and flies off to the left at the height of a hop: torn wings, three eyes, jaws and a sting. Their outlines tell them apart, not their colours.
+
+### Breach sign
+Dark glass edged in red at the top of the scene, between two warning signs. It lights up before the first monster, and says when the breach is patched.
+
 ### Bonuses and traps
 The same size and height as a PR, so that telling them apart is part of the game. A trap always gives itself away: the R the wrong way round and sparkles for a hallucinated PR, a warning sign for the pile of pages.
 
@@ -180,6 +185,8 @@ The source of the rules. It shows only when it lights up, in rings around a PR t
 ### Backdrop
 One street, painted once for a size and a theme, then only slid (`scenery.ts`). Signs are made up. Two boards sell the future over the low roofs: “Your job, but faster” and “We ship on Fridays”. A single sign flickers, slowly.
 
+A breach brings a storm: a ceiling of dark clouds rolls in over a sky of embers, the street darkens to violet, lightning falls behind the towers, and the rain pours, day and night. What is played keeps its colours. A flash only fades, and there is one every 1.4s at most: nothing strobes.
+
 ### Motion
 - **A stride** has 24 pictures. One posture melts into the next: a jump follows its speed, a landing gives, the visor comes down when the AI takes over.
 - **Sprites are made while the game waits**, for a run never to stutter.
@@ -187,7 +194,7 @@ One street, painted once for a size and a theme, then only slid (`scenery.ts`). 
 - **Tokens spent:** small coins tossed around the player, then sucked into the robot’s mouth.
 
 ### Named Rules
-**The Rest Rule.** Before a run, paused or over, nothing moves. "Reduce motion" also stills the backdrop, and removes the loops, the rain, the ring, the ghosts of a leap, the flying coins and the scrambled code.
+**The Rest Rule.** Before a run, paused or over, nothing moves. "Reduce motion" also stills the backdrop, and removes the loops, the rain, the lightning, the embers, the ring, the ghosts of a leap, the flying coins and the scrambled code.
 
 ## Do's and Don'ts
 
