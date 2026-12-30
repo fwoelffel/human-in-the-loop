@@ -127,6 +127,7 @@ export function makeScene(canvas: HTMLCanvasElement) {
         ...Array.from({ length: 24 }, (_, i) => () => insect(i >> 1, !(i & 1))),
         ...[...art.postures.keys()].map((name) => () => player(name, false, "open", false)),
       ]; // the last one first
+      resting = false; // made again from here, if the game waits
     }
     const rested = resting;
     resting = v.idle || !!s.dead;
