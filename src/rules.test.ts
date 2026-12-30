@@ -31,7 +31,8 @@ const WAIT = 6; // ticks between two decisions (50 ms)
 function solve(course: Course, holds: number[], width = 10, goal = SPRINTS * SPRINT): Run {
   const at = new Map<number, Run[]>([[0, [runner()]]]);
   let best = runner();
-  const value = (s: Run) => s.sprint * 1000 + s.merged * 12 + s.tokens * 0.5 + s.lead;
+  // PRs beyond the quota are worth nothing: they would hide the runs that kept their lead.
+  const value = (s: Run) => s.sprint * 1000 + Math.min(s.merged, course.quota(s.sprint)) * 12 + s.tokens * 0.5 + s.lead;
   for (let n = 0; n < 12000; n += WAIT) {
     const here = at.get(n);
     if (!here) continue;
