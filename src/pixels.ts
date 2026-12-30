@@ -12,8 +12,7 @@ export const canvasOf = (w: number, h: number) => {
   c.height = Math.max(1, Math.ceil(h));
   return c;
 };
-/** A context read back often, which the browser then keeps out of the graphics card. */
-export const penOf = (c: HTMLCanvasElement) => c.getContext("2d", { willReadFrequently: true })!;
+export const penOf = (c: HTMLCanvasElement) => c.getContext("2d")!;
 export const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v + (b[i]! - v) * t) as Rgb;
 export const hex = (c: number): Rgb => [c >> 16, (c >> 8) & 255, c & 255];
 export const css = (c: Rgb) => `rgb(${c.map(Math.round).join(" ")})`;

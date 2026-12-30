@@ -64,7 +64,8 @@ export const makeKit = (k: number) => (box: [number, number, number, number], dr
   const [l, t] = [Math.floor(box[0] * k) - 2, Math.floor(box[1] * k) - 2],
     out = canvasOf(box[2] * k + 2 - l, box[3] * k + 2 - t),
     [w, h] = [out.width, out.height],
-    big = penOf(canvasOf(w * FINE, h * FINE)),
+    // Read back, never shown: only such a canvas may stay out of the graphics card, or Safari drops to 10 pictures a second.
+    big = canvasOf(w * FINE, h * FINE).getContext("2d", { willReadFrequently: true })!,
     lights: Picture["lights"] = [],
     dots: [number, number, number, number, number][] = [];
   big.setTransform(k * FINE, 0, 0, k * FINE, -l * FINE, -t * FINE);
