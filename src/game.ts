@@ -401,7 +401,8 @@ function press() {
     return;
   }
   if (performance.now() - overAt < 450) return; // no restart on the press that came too late
-  if (phase === "over") {
+  // Drawn again even before a first run: the day may have changed since the page opened.
+  if (phase !== "pause") {
     newRun();
     draw();
   }
