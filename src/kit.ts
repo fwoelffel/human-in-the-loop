@@ -189,7 +189,7 @@ export const makeKit = (k: number) => (box: [number, number, number, number], dr
 };
 
 /** A round light, to add to what is behind: a few steps, joined by dots. */
-export const halo = (r: number, c: number, strong = 0.5): Sprite => {
+export const halo = (r: number, c: number): Sprite => {
   const out = canvasOf(r * 2, r * 2),
     pen = penOf(out),
     image = pen.createImageData(r * 2, r * 2),
@@ -197,7 +197,7 @@ export const halo = (r: number, c: number, strong = 0.5): Sprite => {
   for (let y = 0; y < r * 2; y++)
     for (let x = 0; x < r * 2; x++) {
       const far = 1 - Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
-      if (far > 0) image.data.set([...colour, (Math.floor(far * far * 7 + bayer(x, y)) / 7) * strong * 255], (y * r * 2 + x) * 4);
+      if (far > 0) image.data.set([...colour, (Math.floor(far * far * 7 + bayer(x, y)) / 7) * 0.5 * 255], (y * r * 2 + x) * 4);
     }
   pen.putImageData(image, 0, 0);
   return { c: out, x: r, y: r };

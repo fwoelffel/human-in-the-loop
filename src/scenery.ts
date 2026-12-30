@@ -37,7 +37,7 @@ const NIGHT: typeof DUSK = {
 };
 const NEON = [0xff4ca8, 0x38dcec, 0xffb040, 0xb478ff, 0xff6450],
   LAMPS = [0xffd890, 0xffb870, 0xff9ca0, 0x90e0f0];
-const SIGNS = ["RAMEN", "SUDO", "HOTEL", "BYTE", "24/7", "NOODLE", "ROOT", "BAR", "PIXEL", "CAFE", "LOOP", "ARCADE"];
+const SIGNS = ["RAMEN", "SUDO", "HOTEL", "BYTE", "24/7", "NOODLE", "ROOT", "BAR", "PIXEL", "CAFE", "LOOP"];
 export interface Layer {
   c: HTMLCanvasElement;
   /** Its top row. */ y: number;
@@ -88,12 +88,12 @@ function strip(tall: number, shine: number, width = WIDE) {
     pen.putImageData(image, 0, 0);
     return c;
   };
-  const word = (text: string, x: number, y: number, c: Rgb, down = false, size = 1) => {
+  const word = (text: string, x: number, y: number, c: Rgb, down = false) => {
     let at = 0;
     for (const letter of text) {
       const columns = typeset(letter);
       columns.forEach((dots, i) => {
-        for (let n = 0; n < 8; n++) if ((dots >> n) & 1) dab(c, x + (i + (down ? (5 - columns.length) >> 1 : at)) * size, y + (n + (down ? at : 0)) * size, size, size);
+        for (let n = 0; n < 8; n++) if ((dots >> n) & 1) dab(c, x + i + (down ? (5 - columns.length) >> 1 : at), y + n + (down ? at : 0));
       });
       at += down ? 8 : columns.length + 1;
     }
