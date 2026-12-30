@@ -413,9 +413,9 @@ board.addEventListener("pointerdown", (e) => {
   if (e.isPrimary && !e.button) press();
 });
 board.addEventListener("contextmenu", (e) => e.preventDefault());
-for (const type of ["pointerup", "pointercancel"])
-  addEventListener(type, () => {
-    held = false;
+for (const type of ["pointerup", "pointercancel"] as const)
+  addEventListener(type, (e) => {
+    if (e.isPrimary) held = false;
   });
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return pause();
