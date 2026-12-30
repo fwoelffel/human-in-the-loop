@@ -4,7 +4,7 @@
  * violet night in dark. Everything is mixed towards the haze, so that what is played stands out.
  */
 import { typeset } from "./font.ts";
-import { canvasOf, css, hex, mix, penOf, some, type Rgb, type Sprite } from "./pixels.ts";
+import { canvasOf, css, hex, mix, some, type Rgb, type Sprite } from "./pixels.ts";
 import { bayer, tone } from "./kit.ts";
 
 const DUSK = {
@@ -49,7 +49,7 @@ export const WIDE = 960; // the width of the strips that repeat
 /** A strip that repeats: what leaves on one side comes back on the other. */
 function strip(tall: number, shine: number, width = WIDE) {
   const c = canvasOf(width, tall),
-    pen = penOf(c);
+    pen = c.getContext("2d")!;
   const put = (style: string, x: number, y: number, w: number, h: number) => {
     pen.fillStyle = style;
     const px = ((Math.round(x) % width) + width) % width;
@@ -112,7 +112,7 @@ export function makeScenery(w: number, h: number, ground: number, dark: boolean)
   // The sky, in dots.
   const sky = canvasOf(w, ground);
   {
-    const pen = penOf(sky),
+    const pen = sky.getContext("2d")!,
       image = pen.createImageData(sky.width, sky.height),
       steps = Array.from({ length: 24 }, (_, i) => {
         const at = (i / 23) * (look.sky.length - 1.001);
@@ -143,7 +143,7 @@ export function makeScenery(w: number, h: number, ground: number, dark: boolean)
   // Clouds, lit from below by the city: flat tones and clean edges, as on a cel.
   const bank = (y: number, tall: number, much: number, pace: number, drift: number, seed: number) => {
     const c = canvasOf(WIDE, tall),
-      pen = penOf(c),
+      pen = c.getContext("2d")!,
       image = pen.createImageData(WIDE, c.height),
       tones = look.cloud.map(hex),
       // Waves that meet at both ends of the strip.
@@ -462,7 +462,7 @@ export function makeScenery(w: number, h: number, ground: number, dark: boolean)
 
   // Between the street and the game, a veil of light.
   const veil = canvasOf(w, ground),
-    v = penOf(veil),
+    v = veil.getContext("2d")!,
     mist = v.createImageData(veil.width, veil.height);
   for (let y = 0; y < veil.height; y++)
     for (let x = 0; x < veil.width; x++) {
@@ -517,7 +517,7 @@ export type Scenery = ReturnType<typeof makeScenery>;
 export function hologram(big: number, beat: number): Sprite {
   const [long, tall] = [Math.round(170 * big), Math.round(84 * big)],
     c = canvasOf(long, tall),
-    pen = penOf(c),
+    pen = c.getContext("2d")!,
     image = pen.createImageData(long, tall),
     swing = (beat / 8) * Math.PI * 2;
   /** How far the fish is from its spine at `t`, from the head to the tail. */

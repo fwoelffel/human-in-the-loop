@@ -3,7 +3,7 @@
  * A pixel takes the commonest colour of its block, never an average, so that edges stay edges. Then come a dark
  * outline, and the light of the street on both sides: pink from ahead, cyan from behind.
  */
-import { canvasOf, css, hex, mix, penOf, type Rgb, type Sprite } from "./pixels.ts";
+import { canvasOf, css, hex, mix, type Rgb, type Sprite } from "./pixels.ts";
 
 const FINE = 4, // how much bigger than its pixels a sprite is drawn
   INK: Rgb = [20, 12, 44],
@@ -134,7 +134,7 @@ export const makeKit = (k: number) => (box: [number, number, number, number], dr
 
   const from = big.getImageData(0, 0, w * FINE, h * FINE).data,
     whole = new Uint32Array(from.buffer),
-    pen = penOf(out),
+    pen = out.getContext("2d")!,
     image = pen.createImageData(w, h),
     { data } = image,
     colours: (Rgb | undefined)[] = [],
@@ -191,7 +191,7 @@ export const makeKit = (k: number) => (box: [number, number, number, number], dr
 /** A round light, to add to what is behind: a few steps, joined by dots. */
 export const halo = (r: number, c: number): Sprite => {
   const out = canvasOf(r * 2, r * 2),
-    pen = penOf(out),
+    pen = out.getContext("2d")!,
     image = pen.createImageData(r * 2, r * 2),
     colour = hex(c);
   for (let y = 0; y < r * 2; y++)
