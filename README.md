@@ -57,7 +57,7 @@ npm run dev
 Open the address it prints.
 
 ```bash
-./scripts/check.sh
+npm run check
 ```
 
 checks the code. After a change to the rules, let the solver play more courses: `GAME_COURSES=30 npm test`.

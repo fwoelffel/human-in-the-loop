@@ -21,7 +21,7 @@ Vite, TypeScript, canvas and CSS. No framework and no library in the browser; th
 - **`shortcut:`** marks a known limit in the code, with when to lift it.
 
 ## Commands
-- `./scripts/check.sh` — quality gate, as in CI
+- `npm run check` — lint, types and tests, as in CI
 - `GAME_COURSES=30 npm test` — the solver on more courses, after a change to the rules
 - `npm run dev`
 - `npm run build` — what the CI publishes from `main` to https://human-in-the-loop.fwoelffel.me (GitHub Pages), once the repository is public

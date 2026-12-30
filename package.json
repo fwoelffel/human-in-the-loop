@@ -9,7 +9,8 @@
     "build": "vite build",
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit",
-    "test": "node --test 'src/**/*.test.ts'"
+    "test": "node --test 'src/**/*.test.ts'",
+    "check": "npm run lint && npm run typecheck && npm run test"
   },
   "engines": {
     "node": ">=26"

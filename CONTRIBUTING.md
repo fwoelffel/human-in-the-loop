@@ -30,7 +30,7 @@ For people and coding agents alike. `CLAUDE.md` imports this file; it also holds
 - **Body**: optional, a line or two on why. Leave out what the diff or the README already says.
 - **Trailers**: only `BREAKING CHANGE:` and issue references. Tools and agents do not sign.
 - **Breaking** (`!` after the type or scope, and a `BREAKING CHANGE:` line): a seed no longer draws the same course, or a run on it no longer scores the same. The best scores already kept stop comparing.
-- **One commit, one change**, which passes `./scripts/check.sh` on its own. A refactoring that prepares a feature is its own commit, before it.
+- **One commit, one change**, which passes `npm run check` on its own. A refactoring that prepares a feature is its own commit, before it.
 
 ```text
 feat(art): give the C-level a golden phone
@@ -52,7 +52,7 @@ build: update Vite to 8.5
 - `src/rules.test.ts` plays the rules without a browser. After a change to them, run it on more courses: `GAME_COURSES=30 npm test`.
 
 ## Before you merge
-1. `./scripts/check.sh` exits with 0.
+1. `npm run check` exits with 0.
 2. After a change to what is seen: play it, by touch and with the keyboard, in light and in dark, with "Reduce motion", on a computer and at 375 × 812, 320 × 568 and 812 × 375. Include Safari.
 3. Every document the change makes wrong is updated in the same commit: `README.md`, `PRODUCT.md`, `DESIGN.md`, `CLAUDE.md`.
 4. If the game no longer looks like the pictures of the README, retake them, in light and in dark: the course of 16 May 2027 (seed 20270516), window of 1000 × 680. `docs/run-*.webp` starts near the end of sprint 2 and lasts 130 frames at 15 a second, encoded with `img2webp -kmin 9 -kmax 30 -lossy -q 40 -d 67`; `docs/still-*.webp` is one of its frames at double density; `docs/cast-*.webp` lines up everything there is, drawn by `src/scene.ts`.
