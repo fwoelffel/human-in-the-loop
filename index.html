@@ -36,13 +36,11 @@
       <div class="stage">
         <button
           type="button"
-          class="board game-scene"
+          class="board"
           data-k="board"
-          data-phase="ready"
           aria-label="Jump: tap to hop by hand, hold to let the AI leap"
         >
-          <svg class="game-art" viewBox="0 0 480 300" aria-hidden="true"></svg>
-          <svg class="game-art" data-k="bench" aria-hidden="true" hidden></svg>
+          <canvas data-k="scene" aria-hidden="true"></canvas>
         </button>
         <div class="panel" data-k="panel" role="status">
           <p class="big" data-k="big"></p>
@@ -51,7 +49,6 @@
       </div>
       <div class="foot">
         <p>Seed <b data-k="seed"></b> <span data-k="seedOf"></span></p>
-        <label data-k="look"><span>Style</span> <select data-k="style"></select></label>
         <button type="button" data-k="reseed">New seed</button>
         <button type="button" data-k="today">Today’s</button>
         <button type="button" data-k="copy" aria-label="Copy result">Copy</button>

@@ -25,7 +25,7 @@ For people and coding agents alike. `CLAUDE.md` imports this file; it also holds
 | `ci` | GitHub workflows |
 | `chore` | the rest |
 
-- **Scope**: `rules`, `art` (the drawings and `src/looks/`) or `ui` (the page and `game.ts`), when the change sits in one. Otherwise none.
+- **Scope**: `rules`, `art` (the scene and its drawings) or `ui` (the page and `game.ts`), when the change sits in one. Otherwise none.
 - **Subject**: in English, imperative, lower case, no full stop, 72 characters at most for the whole line. It says what changes for the player or the reader, not which files moved.
 - **Body**: optional, a line or two on why. Leave out what the diff or the README already says.
 - **Trailers**: only `BREAKING CHANGE:` and issue references. Tools and agents do not sign.
@@ -42,7 +42,7 @@ build: update Vite to 8.5
 ## Code
 - **Everything is in English**: code, game, documents, commit messages.
 - **The rules stay pure.** What decides a run lives in `src/rules.ts`; the page only draws it. Chance comes from the seed, through `dice`. A draw added in the middle of a course changes every course after it: that is breaking.
-- **Drawings keep to the boxes** of the rules, in `src/art.ts`, with their colours in `src/style.css`. The 16-bit and 32-bit styles make their sprites out of them; low poly needs its own model, in `src/looks/low-poly/scene.ts`. Look at all four.
+- **Drawings keep to the boxes** of the rules, and depend on nothing but the `View`: what moves by itself follows the ticks of the run.
 - **Accessibility is part of the change**: keyboard, visible focus, "Reduce motion", and nothing told by colour alone.
 - **Dependencies**: the latest versions of Node (`.nvmrc`, `engines`) and of every package. Dependabot proposes the updates, and the CI merges the minor ones once it has passed. Major versions and GitHub Actions wait for a review. The browser gets no library: adding one is a decision to note in `CLAUDE.md`.
 - **No secrets** in the code or the tests.
@@ -53,7 +53,7 @@ build: update Vite to 8.5
 
 ## Before you merge
 1. `./scripts/check.sh` exits with 0.
-2. After a change to what is seen: play it, by touch and with the keyboard, in light and in dark, with "Reduce motion", on a computer and at 375 × 812, 320 × 568 and 812 × 375. Include Safari, and every style.
+2. After a change to what is seen: play it, by touch and with the keyboard, in light and in dark, with "Reduce motion", on a computer and at 375 × 812, 320 × 568 and 812 × 375. Include Safari.
 3. Every document the change makes wrong is updated in the same commit: `README.md`, `PRODUCT.md`, `DESIGN.md`, `CLAUDE.md`.
-4. If the game no longer looks like the pictures of the README, retake them, in light and in dark: the course of 16 May 2027 (seed 20270516), window of 1000 × 680. `docs/run-*.webp` starts near the end of sprint 2 and lasts 130 frames at 15 a second, encoded with `img2webp -kmin 9 -kmax 30 -lossy -q 60 -d 67`; `docs/still-*.webp` is one of its frames at double density; `docs/cast-*.webp` lines up the drawings of `src/art.ts`.
+4. If the game no longer looks like the pictures of the README, retake them, in light and in dark: the course of 16 May 2027 (seed 20270516), window of 1000 × 680. `docs/run-*.webp` starts near the end of sprint 2 and lasts 130 frames at 15 a second, encoded with `img2webp -kmin 9 -kmax 30 -lossy -q 40 -d 67`; `docs/still-*.webp` is one of its frames at double density; `docs/cast-*.webp` lines up everything there is, drawn by `src/scene.ts`.
 5. What was not checked is said in the pull request, or to the person who asked for the change.

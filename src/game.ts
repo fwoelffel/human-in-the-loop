@@ -1,24 +1,18 @@
 /**
- * The game, running: it draws the rules' state (rules.ts) with the drawings
- * (art.ts) in the page (index.html), and reads one button.
+ * The game, running: it draws the rules' state (rules.ts) as a scene (scene.ts)
+ * in the page (index.html), and reads one button.
  *
- * `data-k` names what the script fills or moves. Frames run only during a run:
- * waiting, paused or over, nothing is computed.
+ * `data-k` names what the script fills. Frames run only during a run: waiting,
+ * paused or over, nothing is computed.
  */
 import {
   AHEAD,
-  BUG,
-  COFFEE,
-  COST,
   DT,
   ENTER,
   LESSONS,
-  MOVED,
   ONBOARDED,
-  SIGHT,
+  RECHARGE,
   SLOW,
-  SPRINT,
-  bugX,
   drop,
   makeCourse,
   makeOnboarding,
@@ -28,14 +22,11 @@ import {
   step,
   turned,
   type Course,
+  type Perk,
   type Pr,
   type Run,
 } from "./rules.ts";
-import { CREW, HELLO, SAID, art, bend, perks, prArt, scene, sign } from "./art.ts";
-import { make16bit } from "./looks/16-bit/scene.ts";
-import { make32bit } from "./looks/32-bit/scene.ts";
-import { makeLowPoly } from "./looks/low-poly/scene.ts";
-import type { Look, MakeLook, View } from "./looks/view.ts";
+import { makeScene, type View } from "./scene.ts";
 
 const WHY: Record<Exclude<Run["dead"], "">, string> = {
   bug: "Stopped by a bug",
@@ -48,13 +39,39 @@ const WHY: Record<Exclude<Run["dead"], "">, string> = {
   replaced: "Replaced by the AI",
   quota: "Not enough PRs",
 };
+// What a bonus or a trap says once picked up, then what the colleagues say.
+const GOT: Record<Perk, string> = {
+  coffee: "Coffee: slower",
+  tokens: `+${RECHARGE} tokens`,
+  fake: "Hallucinated: −1",
+  context: "Context full",
+  review: "Reviewed",
+};
+const HELLO = {
+  vibe: ["Hey, I\u2019m the new dev!", "Vibes only today", "I rewrote it overnight"],
+  exec: ["Back from a conference!", "I had an idea in the shower", "Our competitors do this"],
+};
+const SAID = {
+  vibe: [
+    "Shipped it, didn\u2019t read it",
+    "It works on my prompt",
+    "Tests? Vibes.",
+    "LGTM, never opened it",
+    "It compiles, I think",
+    "Who is Git?",
+  ],
+  guard: ["You review these?!", "You read the diff?!"],
+  add: ["Quick sync?", "Let\u2019s align", "Everyone in a room, now"],
+  move: ["Can we do it earlier?", "My flight moved"],
+  extend: ["5 more minutes!", "One last slide"],
+};
 const HOW = "Tap to hop, hold for the AI.";
 const HERO = 125; // where the player stands, from the left edge
 const VIEW = 480; // least width in view
 const GROUND = 0.76; // the ground line, down the height
+const DOTS = 1.3; // pixels of the scene in a unit of the course
 const KEYS = [" ", "ArrowUp", "Enter"];
 const KNOWN = "human-in-the-loop:onboarded";
-const LOOK = "human-in-the-loop:look";
 
 // Private browsing may refuse storage: the game then forgets, and goes on.
 const memory = {
@@ -73,31 +90,18 @@ const memory = {
     }
   },
 };
-const set = (e: Element, o: Record<string, string | number>) => {
-  for (const k in o) e.setAttribute(k, String(o[k]));
-};
-const svgEl = (tag: string, o: Record<string, string | number>, text?: string) => {
-  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  set(e, o);
-  if (text) e.textContent = text;
-  return e;
-};
-const gone = (e: Element) => e.addEventListener("animationend", () => e.remove());
-
 /** 1200 characters of the rules' own source, cut out at build time (vite.config.ts). */
 declare const __LISTING__: string;
 
-const svg = document.querySelector<SVGSVGElement>(".board svg")!;
-svg.innerHTML = scene;
 const parts = new Map<string, HTMLElement>();
 for (const e of document.querySelectorAll<HTMLElement>("[data-k]")) parts.set(e.dataset.k!, e);
 const $ = (k: string) => parts.get(k)!;
-const prEl = (i: number) => $("prs").querySelector<SVGElement>(`[data-pr="${i}"]`);
 const show = (k: string, on: boolean) => $(k).toggleAttribute("hidden", !on);
 const board = $("board");
+const canvas = $("scene") as HTMLCanvasElement;
+const paint = makeScene(canvas);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dark = matchMedia("(prefers-color-scheme: dark)");
-const bench = document.querySelector<SVGSVGElement>("[data-k=bench]")!;
 
 let custom = 0; // a seed asked for by hand; 0 plays the day's
 let seed = 0,
@@ -111,58 +115,25 @@ let held = false,
   last = 0,
   left = 0,
   overAt = -1e9;
-let trail: [number, number, boolean][] = [];
-let drawn = 0,
-  drawnPrs = 0,
-  gate = 0;
 let W = VIEW,
   H = 300;
 let intro = false,
   lesson = -1,
   saves: Run[] = [];
-let purse = 100,
-  gulp = 0;
-let cents: {
-  e: Element;
-  from: number;
-  last: number;
-  x: number;
-  dx: number;
-  up: number;
-  spin: number;
-  now: View["coins"][number];
-}[] = [];
-let maw: [number, number] = [0, 0];
-let cast = "";
-// The looks, over the sketch; the choice is kept by its place here, so add at the end. `dots` is the pixels in a unit of the course.
-// shortcut: the sketch is still kept up to date, unseen, under the others (its poses become their pixels); split them if phones struggle.
-const LOOKS: { name: string; dots: number; make?: MakeLook; canvas?: HTMLCanvasElement; look?: Look }[] = [
-  { name: "Sketch", dots: 1 },
-  { name: "16-bit", dots: 2 / 3, make: make16bit },
-  { name: "32-bit", dots: 1, make: make32bit },
-  { name: "Low poly", dots: 1, make: makeLowPoly },
-];
-let worn = LOOKS[0]!;
-const limbs: View["limbs"] = {};
-const got: View["taken"] = new Map();
+// What the scene shows beyond the rules: it changes nothing in a run.
+let trail: View["trail"] = [];
+const got: View["taken"] = new Map(),
+  spoilt = new Set<number>(); // PRs the vibecoder has ruined
+let purse = 100, // tokens the scene has already taken into account
+  coins: { from: number; last: number; x: number; dx: number; up: number; spin: number }[] = [];
 let glow: { x: number; y: number; mid: number; text: string; kind: string; ring: number; n: number }[] = [];
-let bot: View["bot"] = { x: 0, y: 0, k: 1, m: 0, near: 0, fed: false },
-  crew: View["crew"],
-  lean = 0;
-
-const enter = (to: typeof phase) => {
-  phase = to;
-  board.dataset.phase = to;
-};
 
 const wipe = () => {
   trail = [];
-  drawn = drawnPrs = gate = 0;
-  for (const g of ["items", "prs", "gates", "lit", "fx", "cents"]) $(g).replaceChildren();
-  cents = [];
-  gulp = 0;
-  got.clear();
+  coins = [];
   glow = [];
+  spoilt.clear();
+  for (const i of got.keys()) if (i >= s.j) got.delete(i);
 };
 
 function newRun() {
@@ -190,56 +161,21 @@ function newRun() {
   $("today").toggleAttribute("data-off", !custom);
 }
 
-// Bugs are side on, facing the way they walk, on six busy legs.
-function drawBugs() {
-  for (const e of $("items").querySelectorAll<SVGElement>("[data-bug]")) {
-    const at = Number(e.dataset.bug),
-      x = bugX(at, s.n),
-      back = Math.cos(s.n / 22 + at) < 0,
-      k = Math.sin(s.n / 3) * 2.5;
-    set(e, {
-      transform: back ? `translate(${x + BUG} 0) scale(-1 1)` : `translate(${x} 0)`,
-    });
-    set(e.firstElementChild!, {
-      d: `M3 -5L${-1 + k} -4L${-1.5 + k} 0M8 -5L${9 - k} -3.5L${8 - k} 0M13 -5L${15 + k} -4L${15.5 + k} 0M17 -13L${18 + k * 0.4} -18l3 -2M19 -13L${22 + k * 0.4} -17l3 0`,
-    });
-    set(e.lastElementChild!, {
-      transform: `translate(0 ${-Math.abs(k) * 0.4})`,
-    });
-  }
-}
-
-// The visiting colleague rides ahead of the player: right over what is about to change.
-function drawCrew() {
-  const visit = course.visit?.(s.x),
-    here = !!visit && s.x < visit.to + 450;
-  show("crew", here);
-  crew = undefined;
-  for (const e of $("items").querySelectorAll<SVGElement>("[data-twist]")) {
-    const it = course.items[Number(e.dataset.twist)]!,
-      p = settled(it, s.x),
-      q = 1 - p;
-    if (it.twist === "extend") {
-      const w = String(Math.round(80 + (it.w - 80) * p));
-      if (e.dataset.w !== w) {
-        e.dataset.w = w;
-        e.innerHTML = sign(it.x, Number(w), 50, "Meeting");
-      }
-    } else
-      set(e, {
-        transform: it.twist === "add" ? `translate(0 ${-400 * q * q})` : `translate(${MOVED * q} 0)`,
-      });
-  }
-  // Only the PRs on screen have an element to change.
-  for (const e of $("prs").querySelectorAll<SVGElement>("[data-vibe]")) {
-    const p = course.prs[Number(e.dataset.pr)]!,
+/** The visiting colleague rides ahead of the player: right over what is about to change. */
+function visiting(): View["crew"] {
+  // Spoilt PRs turn before the player's eyes.
+  for (let i = s.j; course.prs[i] && course.prs[i]!.x < s.x + W; i++) {
+    const p = course.prs[i]!,
       bad = turned(p, s);
-    if ((e.dataset.vibe === "bad") === bad) continue;
-    e.dataset.vibe = bad ? "bad" : "";
-    e.innerHTML = bad ? `<g transform="translate(${p.x + 1} ${-p.y - p.h})">${perks.fake.art}</g>` : prArt(p);
-    if (bad) light(p.x + p.w / 2, -p.y - 9, 42, "bad");
+    if (bad === spoilt.has(i)) continue;
+    if (!bad) spoilt.delete(i);
+    else {
+      spoilt.add(i);
+      light(p.x + p.w / 2, -p.y - 9, 42, "bad");
+    }
   }
-  if (!visit || !here) return;
+  const visit = course.visit?.(s.x);
+  if (!visit || s.x >= visit.to + 450) return;
   const { kind, from, to, n } = visit,
     v = speed(s.x),
     at = s.x - from;
@@ -257,232 +193,81 @@ function drawCrew() {
         : kind === "vibe" && at > ENTER - lead
           ? pick(SAID.vibe, n * 2 + Math.floor(at / 800))
           : pick(HELLO[kind], n);
-  const x = s.x - 160 + (lead + 160) * t * (2 - t) + out;
-  const y = (kind === "vibe" ? -20 : Math.max(-128, 90 - H * GROUND)) + (calm.matches ? 0 : Math.sin(s.n / 14) * 3);
-  if (cast !== kind + text) {
-    cast = kind + text;
-    const w = text.length * 7.2 + 16,
-      up = kind === "vibe" ? 88 : 82;
-    $("crew").innerHTML =
-      `<g class="cast">${CREW[kind]}</g><rect class="bubble" x="${-w / 2 - 40}" y="${-up}" width="${w}" height="22" rx="8"/><text class="talk" x="-40" y="${15 - up}">${text}</text>`;
-  }
-  set($("crew"), { transform: `translate(${x} ${y})` });
-  crew = { kind, x, y: -y, text };
+  return {
+    kind,
+    text,
+    x: s.x - 160 + (lead + 160) * t * (2 - t) + out,
+    y: -(kind === "vibe" ? -20 : Math.max(-128, 90 - H * GROUND)) - (calm.matches ? 0 : Math.sin(s.n / 14) * 3),
+  };
 }
 
-const pose = (k: string, d: string, x: number, y: number, a = 0) => {
-  limbs[k] = d;
-  const [outline, cloth, end] = $(k).children;
-  set(outline!, { d });
-  set(cloth!, { d });
-  if (end) set(end, { transform: `translate(${x} ${y}) rotate(${a})` });
-};
-function drawHero() {
-  const f = s.x / 13,
-    idle = phase === "ready",
-    air = !s.ground,
-    cool = s.ai && !s.dead;
-  const bob = idle || air ? 0 : Math.abs(Math.cos(f)) * 2;
-  const foot = (o: number): [number, number, number] =>
-    idle
-      ? [o ? 4 : -4, -3, 0]
-      : air
-        ? o
-          ? [7, -6, -10]
-          : [-9, -5, 35]
-        : [Math.sin(f + o) * 9, -3 - Math.max(0, Math.cos(f + o)) * 6, Math.max(0, Math.cos(f + o)) * 30];
-  for (const [k, o] of [
-    ["leg1", Math.PI],
-    ["leg2", 0],
-  ] as const) {
-    const [x, y, a] = foot(o);
-    pose(k, bend(o ? 1.5 : -1.5, -12 - bob, x, y, 7.2, 1), x, y + 0.5, a);
-  }
-  set($("torso"), { transform: `translate(0 ${-bob})` });
-  // Types while running, throws the arms up in a jump, and flies like a superhero once the AI has the controls.
-  const type = Math.sin(s.n / 4) * 1.2;
-  const front: [number, number] = cool ? [17, -31] : air ? [13, -30] : [13, -19 - bob + type];
-  const rear: [number, number] = air && !cool ? [-10, -32] : [15, -19 - bob - type];
-  pose("arm2", bend(-1, -23 - bob, ...front, 8.5, -1), ...front);
-  pose("arm1", bend(1, -23 - bob, ...rear, 8.5, -1), ...rear);
-  show("laptop", !air);
-  show("pack", s.ai);
-  show("jet", s.ai && s.vy > 0);
-  const scared = !cool && (s.lead < 30 || s.tokens < COST),
-    look = scared ? -1 : 0.8,
-    blink = s.n % 400 > 388;
-  $("head").classList.toggle("cool", cool);
-  show("sweat", scared || !!s.dead);
-  set($("pupils"), {
-    d: s.dead
-      ? "M1.500 -35l2 2m0 -2l-2 2M8 -35l2 2m0 -2l-2 2"
-      : blink
-        ? "M1.500 -34h2M8 -34h2"
-        : `M${2.5 + look} -34h.01M${9 + look} -34h.01`,
-    "stroke-width": s.dead || blink ? 1.4 : 2.6,
-  });
-  set($("brows"), {
-    d:
-      scared || s.dead
-        ? "M.5 -39.500l3.500 -1.500M7.500 -41l3.500 1.500"
-        : cool
-          ? "M0 -40l4 1M7.500 -39l3.500 -1"
-          : "M.5 -39.500q2 -1.500 4 0M7.500 -39.500q1.500 -1.500 3.500 0",
-  });
-  set($("lips"), {
-    d: s.dead
-      ? "M3 -28q2 -2 4.500 0"
-      : scared
-        ? "M4.500 -28.500q1.500 -1 2 0t-2 0"
-        : cool
-          ? "M2.500 -29q4 2.500 7 -.5q-1.500 3.500 -4.500 3z"
-          : "M3 -29q3 2 5.500 0",
-  });
+/** The robot hovers behind, as far as the lead left, and turns nasty as it gains: m goes from 0 (far, friendly) to 1 (here). */
+function chasing(): View["bot"] {
+  const lead = Math.max(0, s.lead),
+    m = Math.max(0, 1 - lead / 80),
+    near = Math.max(0, m - 0.45) / 0.55,
+    shake = calm.matches ? 0 : near * Math.sin(s.n * 0.9) * 2.5;
+  return {
+    x: s.x - 24 - lead * 1.1 + shake,
+    y: 14 + Math.sin(s.x / 40) * 4 - near * 8,
+    k: 0.8 + m * 0.9,
+    m,
+    near,
+    fed: coins.some((c) => s.n - c.from > c.last * 0.6),
+  };
 }
 
-// Spent tokens fly out of the gauge as small coins, one for every two, and the robot sucks them in.
-function drawTokens() {
-  const w = Math.max(0, s.tokens * 0.27);
-  set($("juice"), { width: w });
+/** Spent tokens fly out of the gauge as small coins, one for every two, and the robot sucks them in. */
+function spending(bot: View["bot"]): View["coins"] {
   if (s.tokens > purse || phase !== "run" || calm.matches) purse = s.tokens;
-  for (; purse - s.tokens >= 2; purse -= 2) {
-    const e = svgEl("g", { class: "cent" });
-    e.innerHTML =
-      '<circle class="o token" r="5.2"/><path class="bolt" d="M1 -3.600l-3.300 4.100h1.900l-.6 3.100l3.300 -4.100h-1.900z"/>';
-    $("cents").append(e);
-    cents.push({
-      e,
+  for (; purse - s.tokens >= 2; purse -= 2)
+    coins.push({
       from: s.n,
       last: 80 + Math.random() * 45,
-      x: w - 13.5,
+      x: s.tokens * 0.27 - 13.5,
       dx: Math.random() * 80 - 25,
       up: 15 + Math.random() * 38,
       spin: 0.2 + Math.random() * 0.15,
-      now: { x: 0, y: 0, k: 0, a: 0 },
     });
-  }
-  gulp *= 0.86;
+  coins = coins.filter((c) => s.n - c.from < c.last);
   // First a toss around the player, then a pull that takes over, down to the robot's mouth.
-  cents = cents.filter((c) => {
-    const t = (s.n - c.from) / c.last;
-    if (t >= 1) {
-      c.e.remove();
-      gulp = 1;
-      return false;
-    }
-    const out = 1 - (1 - t) ** 3,
+  return coins.map((c) => {
+    const t = (s.n - c.from) / c.last,
+      out = 1 - (1 - t) ** 3,
       pull = t ** 3,
-      k = 1 - 0.6 * pull;
-    const x = s.x + c.x + c.dx * out,
-      y = -s.y - 57 - c.up * out;
-    c.now = { x: x + (maw[0] - x) * pull, y: -y - (maw[1] - y) * pull, k, a: (s.n - c.from) * c.spin };
-    set(c.e, { transform: `translate(${c.now.x} ${-c.now.y}) scale(${k * Math.cos(c.now.a)} ${k})` });
-    return true;
+      x = s.x + c.x + c.dx * out,
+      y = s.y + 57 + c.up * out;
+    return { x: x + (bot.x + 2 * bot.k - x) * pull, y: y + (bot.y + 12 * bot.k - y) * pull, k: 1 - 0.6 * pull, a: (s.n - c.from) * c.spin };
   });
 }
 
-// The robot hovers behind, as far as the lead left, and turns nasty as it gains: m goes from 0 (far, friendly) to 1 (here).
-function drawRobot(cam: number) {
-  const lead = Math.max(0, s.lead),
-    m = Math.max(0, 1 - lead / 80),
-    near = Math.max(0, m - 0.45) / 0.55;
-  const shake = calm.matches ? 0 : near * Math.sin(s.n * 0.9) * 2.5,
-    k = (0.8 + m * 0.9) * (1 + gulp * 0.16),
-    reach = near * 26,
-    lid = m * 5;
-  const x = s.x - 24 - lead * 1.1 + shake,
-    y = -14 - Math.sin(s.x / 40) * 4 + near * 8;
-  const fed = cents.some((c) => s.n - c.from > c.last * 0.6);
-  maw = [x + 2 * k, y - 12 * k];
-  bot = { x, y: -y, k, m, near, fed };
-  set($("robot"), { transform: `translate(${x} ${y}) scale(${k})` });
-  $("robot").style.setProperty("--m", String(m));
-  set($("eyes"), {
-    d: `M-7 -23L0 ${-23 + lid}V-17H-7zM4 ${-23 + lid}L11 -23V-17H4z`,
-  });
-  set($("mouth"), {
-    class: m > 0.62 ? "teeth" : "",
-    d:
-      m > 0.62
-        ? "M-8 -14l2.500 4l2.500 -4l2.500 4l2.500 -4l2.500 4l2.500 -4l2.500 4l2.500 -4z"
-        : fed
-          ? "M-3 -12.500a5 3.500 0 1 0 10 0a5 3.500 0 1 0 -10 0z"
-          : m > 0.4
-            ? "M-4 -12h12"
-            : "M-4 -13q6 4 12 0",
-  });
-  set($("claws"), {
-    d: near ? `M15 -22h${reach}m7 -6l-7 6l7 6M15 -9h${reach * 0.8}m7 -6l-7 6l7 6` : "",
-  });
-  set($("danger"), { x: cam, opacity: near });
-}
-
-// The rules' own source, behind the game: a faint listing that lights up by whole characters.
+// The rules' own source, behind the game: it lights up by whole characters.
 const CW = 8,
   CH = 16,
   COLS = 60,
   ROWS = 20;
 const charAt = (c: number, l: number) =>
   __LISTING__[(((l % ROWS) + ROWS) % ROWS) * COLS + (((c % COLS) + COLS) % COLS)] ?? " ";
-for (let l = 0; l < ROWS; l++)
-  svg
-    .querySelector("#game-listing")!
-    .append(
-      svgEl("text", { x: 0, y: l * CH + 12, textLength: COLS * CW }, __LISTING__.slice(l * COLS, l * COLS + COLS)),
-    );
-const GLYPHS = "{}[]()<>=+*/&|!?;:#$%01",
-  glyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]!;
-// Lights the code around a point in rings, from the middle out: scrambled first, then the real characters.
+const GLYPHS = "{}[]()<>=+*/&|!?;:#$%01";
+/** Lights the code around a point in rings, from the middle out. */
 function light(x: number, y: number, r: number, kind = "") {
   const c0 = Math.floor((x - r) / CW),
     c1 = Math.ceil((x + r) / CW);
-  if (worn.look) glow = glow.filter((g) => s.n - g.n < 150);
-  const rings = [0, 1, 2].map((i) => {
-    const g = svgEl("g", { class: `lit ${kind}` });
-    g.style.animationDelay = `${i * 70}ms`;
-    return { g, rows: [] as [Element, string][] };
-  });
+  glow = glow.filter((g) => s.n - g.n < 150);
   for (let l = Math.floor((y - r) / CH); l <= Math.min(-1, (y + r) / CH); l++) {
-    const real = ["", "", ""];
+    const rows = ["", "", ""];
     // Each character belongs to one ring at most; the noise makes the edges ragged.
     for (let c = c0; c < c1; c++) {
       const d = Math.max(0, Math.hypot((c + 0.5) * CW - x, (l + 0.5) * CH - y) / r + (Math.random() - 0.5) * 0.25);
-      for (let i = 0; i < 3; i++) real[i] += Math.floor(d * 3) === i ? charAt(c, l) : " ";
+      for (let i = 0; i < 3; i++) rows[i] += Math.floor(d * 3) === i ? charAt(c, l) : " ";
     }
-    real.forEach((row, i) => {
-      const t = row.trim();
-      if (!t) return;
-      if (worn.look) {
-        glow.push({ x: (c0 + row.search(/\S/)) * CW, y: -l * CH, mid: x, text: t, kind, ring: i, n: s.n });
-        return;
-      }
-      const e = svgEl(
-        "text",
-        {
-          x: (c0 + row.search(/\S/)) * CW,
-          y: l * CH + 12,
-          textLength: t.length * CW,
-        },
-        t,
-      );
-      rings[i]!.rows.push([e, t]);
-      rings[i]!.g.append(e);
+    rows.forEach((row, ring) => {
+      const text = row.trim();
+      if (text) glow.push({ x: (c0 + row.search(/\S/)) * CW, y: -l * CH, mid: x, text, kind, ring, n: s.n });
     });
   }
-  if (worn.look) return;
-  rings.forEach(({ g, rows }, i) => {
-    $("lit").append(g);
-    gone(g);
-    if (calm.matches) return;
-    let n = 0;
-    const scramble = () => {
-      for (const [e, t] of rows) e.textContent = n < 6 + i ? t.replace(/\S/g, glyph) : t;
-      if (n++ < 6 + i) setTimeout(scramble, 55);
-    };
-    scramble();
-  });
 }
-/** The same light for the other looks, by the ticks of the run: what each row says now, and how bright it still is. */
+/** What each lit row says now, scrambled first, and how bright it still is. */
 const glowing = (): View["lit"] =>
   glow.flatMap(({ x, y, mid, text, kind, ring, n }) => {
     const age = (s.n - n) / 120 - ring * 0.07,
@@ -491,112 +276,33 @@ const glowing = (): View["lit"] =>
     const said = calm.matches || beat >= 6 + ring ? text : text.replace(/\S/g, (_, j: number) => GLYPHS[(j * 7 + y + beat * 5) % GLYPHS.length]!);
     return [{ x, y, mid, text: said, kind, left: 1 - age }];
   });
-function leap() {
-  light(s.x, -s.y - 20, 56, "it");
-  if (worn.look || calm.matches) return;
-  const e = svgEl("circle", { class: "ring", cx: s.x, cy: -s.y - 18, r: 60 });
-  $("fx").append(e);
-  gone(e);
-}
-// Characters blown out of the jet for as long as it burns.
-function exhaust() {
-  if (worn.look || calm.matches || Math.random() > 0.7) return;
-  const e = svgEl("text", { class: "bit", x: s.x - 12, y: -s.y + 4 }, glyph());
-  e.style.setProperty("--dy", `${Math.random() * 44 - 6}px`);
-  $("fx").append(e);
-  gone(e);
-}
 
-const add = (g: string, end: number, html: string) =>
-  $(g).insertAdjacentHTML("beforeend", `<g data-end="${end}">${html}</g>`);
 function draw() {
   const cam = s.x - HERO;
-  set($("world"), { transform: `translate(${-cam} ${H * GROUND})` });
-  for (const k of ["bg", "code", "floor"]) set($(k), { x: cam, width: W });
-  set($("top"), { d: `M${cam} 0h${W}` });
   course.need(cam + W + 100);
-  for (; drawn < course.items.length; drawn++) {
-    const it = course.items[drawn]!;
-    add("items", it.x + it.w, art[it.kind](it, drawn));
-  }
-  for (; drawnPrs < course.prs.length; drawnPrs++) {
-    const p = course.prs[drawnPrs]!;
-    if (drawnPrs < s.j) continue;
-    add(
-      "prs",
-      p.x + p.w,
-      p.perk
-        ? `<g data-pr="${drawnPrs}" transform="translate(${p.x} ${-p.y - p.h})">${perks[p.perk].art}</g>`
-        : `<g data-pr="${drawnPrs}"${p.vibe ? ' data-vibe=""' : ""}>${prArt(p)}</g>`,
-    );
-  }
-  for (; gate * SPRINT < cam + W; gate++)
-    if (gate)
-      add(
-        "gates",
-        gate * SPRINT + 90,
-        `<path class="gate" d="M${gate * SPRINT} 0V-900"/><text class="t" x="${gate * SPRINT + 6}" y="-150">Sprint ${gate + 1}</text>`,
-      );
-  for (const k of ["items", "prs", "gates"])
-    for (let e; (e = $(k).firstElementChild as SVGElement | null) && Number(e.dataset.end) < cam - 30;) e.remove();
-  drawHero();
-  const lying = s.dead && !["replaced", "quota", "conflict"].includes(s.dead);
-  lean = lying ? -75 : s.ground ? 0 : Math.max(-12, Math.min(16, -s.vy / 28));
-  set($("hero"), { transform: `translate(${s.x} ${-s.y}) rotate(${lean})` });
-  set($("bat"), {
-    transform: `translate(${s.x} ${-s.y})`,
-    class: s.tokens < COST ? "low" : "",
-  });
-  set($("caf"), { width: (s.slow / COFFEE) * 30 });
-  const wall = s.x + speed(s.x) * SIGHT;
-  set($("fog"), { x: wall, width: s.fog ? Math.max(0, cam + W - wall) : 0 });
-  drawBugs();
-  drawCrew();
-  drawRobot(cam);
-  drawTokens();
-  show("guard", s.guard);
-  const flown = s.ai && !s.dead;
-  show("aura", flown);
-  board.classList.toggle("leap", flown);
   while (trail[0] && trail[0][0] < cam - 20) trail.shift();
-  // One line for the hand, one for the AI: each lifts the pen where the other draws.
-  for (const [k, ai] of [
-    ["trail", false],
-    ["trailAi", true],
-  ] as const) {
-    let d = "",
-      pen = "M";
-    for (const p of trail) {
-      if (p[2] === ai) {
-        d += `${pen}${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-        pen = "L";
-      } else pen = "M";
-    }
-    set($(k), { d });
-  }
+  board.classList.toggle("leap", s.ai && !s.dead);
   $("sprint").textContent = `Sprint ${s.sprint + 1}`;
   $("quota").textContent = `${s.merged}/${course.quota(s.sprint)} PRs`;
   $("total").textContent = String(s.total);
-  worn.look?.draw({
-      ...{ s, course, W, H, cam, trail, limbs, bot, crew, lean, taken: got },
-      idle: phase === "ready",
-      under: H * (1 - GROUND),
-      dark: dark.matches,
-      calm: calm.matches,
-      coins: cents.map((c) => c.now),
-      lit: glowing(),
-    });
+  const crew = visiting(),
+    bot = chasing();
+  paint({
+    ...{ s, course, W, H, cam, trail, crew, bot, taken: got },
+    idle: phase === "ready",
+    under: H * (1 - GROUND),
+    dark: dark.matches,
+    calm: calm.matches,
+    coins: spending(bot),
+    lit: glowing(),
+  });
 }
 
-const taken = (p: Pr, e: SVGElement) => {
+function taken(p: Pr) {
   if (p.n || s.bad) light(p.x + p.w / 2, -p.y - 9, s.bad ? 60 : p.n > 1 ? 130 : 85, s.bad ? "bad" : s.ai ? "it" : "");
-  const said = s.bad ? "fake" : p.perk;
-  got.set(s.got, { n: s.n, ai: s.ai, bad: s.bad, said: said ? perks[said].said : "" });
-  if (!said) return e.remove();
-  delete e.dataset.vibe; // no longer the vibecoder's to redraw
-  set(e, { transform: `translate(${p.x} ${-p.y - p.h})` });
-  e.innerHTML = `<text class="said" x="12" y="-22">${perks[said].said}</text>`;
-};
+  const perk = s.bad ? "fake" : p.perk;
+  got.set(s.got, { n: s.n, ai: s.ai, bad: s.bad, said: perk ? GOT[perk] : "" });
+}
 const panel = (big: string, small: string) => {
   show("panel", !!(big || small));
   show("big", !!big);
@@ -615,11 +321,9 @@ function frame(now: number) {
     const flown = s.ai;
     step(s, held || tapped, course);
     tapped = false;
-    if (s.ai && !flown) leap();
-    const e = s.got >= 0 && prEl(s.got);
-    if (e) taken(course.prs[s.got]!, e);
+    if (s.ai && !flown) light(s.x, -s.y - 20, 56, "it");
+    if (s.got >= 0) taken(course.prs[s.got]!);
   }
-  if (s.ai && s.vy > 0) exhaust();
   trail.push([s.x, -s.y - 14, s.ai]);
   if (intro) teach();
   if (phase !== "run") return;
@@ -628,17 +332,17 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 function run() {
-  enter("run");
+  phase = "run";
   left = 0;
   last = performance.now();
   panel("", intro ? LESSONS[Math.max(0, lesson)]![1] : "");
-  for (const k of ["copy", "reseed", "today", "look"]) show(k, false);
+  for (const k of ["copy", "reseed", "today"]) show(k, false);
   show("intro", intro);
   requestAnimationFrame(frame);
 }
 function over() {
   if (!s.dead) return;
-  enter("over");
+  phase = "over";
   overAt = performance.now();
   held = false;
   const record = s.total > best;
@@ -649,7 +353,7 @@ function over() {
   }
   panel(WHY[s.dead], `${report()}${record ? ": new best" : ""}. Press to run again.`);
   $("copy").textContent = "Copy";
-  for (const k of ["copy", "intro", "reseed", "today", "look"]) show(k, true);
+  for (const k of ["copy", "intro", "reseed", "today"]) show(k, true);
 }
 // Follows the lessons; a mistake goes back to the start of the lesson, a missed quota to the first PRs.
 function teach() {
@@ -670,13 +374,12 @@ function teach() {
 }
 /** A new run, waiting for the first press. */
 function ready(title: string, text = `${HOW} Press to start.`) {
-  enter("ready");
+  phase = "ready";
   held = false;
   newRun();
   draw();
   show("copy", false);
   show("intro", true);
-  show("look", true);
   panel(title, text);
 }
 function onboarded(title: string, text?: string) {
@@ -687,7 +390,7 @@ function onboarded(title: string, text?: string) {
 }
 function pause() {
   if (phase !== "run") return;
-  enter("pause");
+  phase = "pause";
   held = false;
   panel("Paused", "Press to go on.");
 }
@@ -715,7 +418,7 @@ for (const type of ["pointerup", "pointercancel"])
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") return pause();
   if (!KEYS.includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
-  const button = (e.target as Element).closest?.("button, select");
+  const button = (e.target as Element).closest?.("button");
   if (button && button !== board) return;
   e.preventDefault();
   if (!e.repeat) press();
@@ -754,46 +457,7 @@ $("copy").addEventListener("click", async () => {
   }
 });
 
-// The same run, drawn by one look or another.
-function wear(n: number) {
-  worn = LOOKS[n] ?? LOOKS[0]!;
-  const { make } = worn;
-  if (make && !worn.look) {
-    const canvas = document.createElement("canvas");
-    canvas.ariaHidden = "true";
-    const made = make(canvas, svg, bench);
-    if (!made) return refuse(n);
-    Object.assign(worn, { canvas, look: made });
-    svg.after(canvas);
-    canvas.addEventListener("webglcontextlost", () => refuse(n));
-  }
-  for (const l of LOOKS) l.canvas?.toggleAttribute("hidden", l !== worn);
-  svg.toggleAttribute("hidden", !!worn.look);
-  style.value = String(LOOKS.indexOf(worn));
-}
-/** This look cannot be had here: back to the sketch. */
-function refuse(n: number) {
-  const l = LOOKS[n]!;
-  l.canvas?.remove();
-  l.canvas = l.look = undefined;
-  style.options[n]!.disabled = true;
-  if (worn === l) wear(0);
-  fit();
-}
-const style = $("style") as HTMLSelectElement;
-style.append(...LOOKS.map(({ name }, i) => new Option(name, String(i))));
-style.addEventListener("change", () => {
-  wear(Number(style.value));
-  memory.set(LOOK, LOOKS.indexOf(worn));
-  fit();
-  // Chosen with the mouse or a finger: the next press plays.
-  if (!style.matches(":focus-visible")) board.focus({ preventScroll: true });
-});
 dark.addEventListener("change", () => draw());
-document.fonts.ready.then(() => {
-  for (const l of LOOKS) l.look?.forget?.();
-  draw();
-});
 
 // shortcut: at least 480 units in view, but a wide, short screen sees further ahead; letterbox it before comparing scores online.
 function fit() {
@@ -802,13 +466,10 @@ function fit() {
   if (!h) return;
   H = Math.max(250, (VIEW * h) / w);
   W = (H * w) / h;
-  if (worn.canvas) {
-    // One of its pixels is a whole number of the screen's.
-    const dot = Math.max(1, Math.round((w * devicePixelRatio) / W / worn.dots));
-    worn.canvas.width = Math.round((w * devicePixelRatio) / dot);
-    worn.canvas.height = Math.round((h * devicePixelRatio) / dot);
-  }
-  set(svg, { viewBox: `0 0 ${W} ${H}` });
+  // A pixel of the scene is a whole number of the screen's.
+  const dot = Math.max(1, Math.round((w * devicePixelRatio) / W / DOTS));
+  canvas.width = Math.round((w * devicePixelRatio) / dot);
+  canvas.height = Math.round((h * devicePixelRatio) / dot);
   draw();
 }
 new ResizeObserver(fit).observe(board);
@@ -820,5 +481,4 @@ ready(
     ? "You are a developer. Merge PRs, mind your tokens, and don’t let the AI replace you. Press to start."
     : undefined,
 );
-wear(memory.get(LOOK));
 fit();

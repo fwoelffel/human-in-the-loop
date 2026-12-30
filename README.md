@@ -15,7 +15,7 @@ Nothing to install, no account. Touch, mouse or space bar.
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/still-light.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/run-dark.webp">
-    <img src="docs/run-light.webp" alt="A developer runs with a laptop, a robot in a red tie close behind. They let the AI jump for them: it gets closer, all teeth. A review holds it off, then an executive in a flying armchair makes a meeting longer.">
+    <img src="docs/run-light.webp" alt="A developer runs through a neon city, a robot in a red tie behind. A vibecoder on a flying board wonders at their reviews. They let the AI jump over merge conflicts for them, and tokens fly off. A coffee slows time, then an executive in a flying armchair makes a meeting longer.">
   </picture>
 </a>
 
@@ -43,9 +43,8 @@ By hand alone, some jumps are too high. With the AI alone, you are replaced. You
 ## Good to know
 - The first run is an onboarding: each thing comes alone, with a line about it. You can skip it.
 - Escape pauses. So does leaving the window.
-- “Style” redraws it all: the sketch, sprites in 16 or 32 bits, or low polygons. Same course, same scores.
 - Your best scores stay in your browser, one per course. No tracking.
-- It follows the light or dark theme of your system, and “Reduce motion” removes the loops and the flourishes.
+- It follows the light or dark theme of your system, dusk or night over the city, and “Reduce motion” removes the loops and the flourishes.
 
 ## Develop
 You need the version of Node given in `.nvmrc`.
@@ -63,7 +62,7 @@ Open the address it prints.
 
 checks the code. After a change to the rules, let the solver play more courses: `GAME_COURSES=30 npm test`.
 
-No framework, no image file, no library in the browser: the drawings are SVG written by hand, the sprites are cut out of them, and the code that scrolls behind them is the source of the game’s own rules. How it is built is in [CLAUDE.md](CLAUDE.md), how it looks in [DESIGN.md](DESIGN.md), and the rules for commits, code and tests in [CONTRIBUTING.md](CONTRIBUTING.md).
+No framework, no image file, no library in the browser: every sprite and the whole city are drawn by code, and the characters that light up behind a PR are the source of the game’s own rules. How it is built is in [CLAUDE.md](CLAUDE.md), how it looks in [DESIGN.md](DESIGN.md), and the rules for commits, code and tests in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 [MIT](LICENSE)
