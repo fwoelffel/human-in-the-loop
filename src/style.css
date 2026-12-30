@@ -223,3 +223,21 @@ dd {
     margin-left: auto;
   }
 }
+
+/* Phones on their side, under the bars of the browser: one line above the board, which keeps the rest. */
+@media (max-height: 20rem) {
+  .game {
+    grid-template-rows: auto minmax(9.5rem, 1fr) auto;
+    gap: 0.375rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  dl > div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+  }
+}

@@ -129,6 +129,7 @@ Three rows fill the window: the name and the figures, the board, the seed and th
 At least 480 units of the course are in view, and the ground line sits at 76% of the height. The player stands 125 units from the left edge: far enough for the robot to fit behind, close enough to see ahead.
 
 - **40rem and below:** the figures go under the name, the buttons under the seed.
+- **20rem high and below**, a phone on its side under the bars of its browser: each figure sits beside its label, and the name shrinks to 1.5rem.
 
 ### Named Rules
 **The Still Board Rule.** The board never changes size during a run. The buttons that hide keep their room.
