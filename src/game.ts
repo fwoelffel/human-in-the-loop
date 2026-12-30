@@ -480,15 +480,15 @@ function fit() {
   const dot = Math.max(1, Math.round((w * devicePixelRatio) / W / DOTS));
   canvas.width = Math.round((w * devicePixelRatio) / dot);
   canvas.height = Math.round((h * devicePixelRatio) / dot);
-  draw();
+  if (s) draw();
 }
 new ResizeObserver(fit).observe(board);
 
 intro = !memory.get(KNOWN);
+fit(); // before the first drawing, for the city to be painted once
 ready(
   "Keep your job",
   intro
     ? "You are a developer. Merge PRs, mind your tokens, and don’t let the AI replace you. Press to start."
     : undefined,
 );
-fit();
