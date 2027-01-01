@@ -12,7 +12,7 @@ For people and coding agents alike. `CLAUDE.md` imports this file; it also holds
 - To bring a branch up to date, merge `main` into it: the squash keeps the history linear, and nothing has to be forced.
 
 ## Commits
-The title of the pull request becomes the commit on `main`, and its description the body: both follow these rules.
+The title of the pull request becomes the commit on `main`, and its description the body: both follow these rules. If the description is longer, cut the message to a few lines when merging.
 
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<scope>): <subject>`
 
