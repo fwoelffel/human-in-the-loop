@@ -116,6 +116,36 @@ test("a bug paces, inside the span its course keeps for it", () => {
   }
 });
 
+/** A run alone on its course, or with `it`, pressed for two ticks at each of `at`. */
+const pressed = (at: number[], ticks: number, from: Partial<Run> = {}, it?: Obstacle) => {
+  const s = { ...runner(), ...from };
+  const course: Course = { items: [...(it ? [it] : []), { kind: "bug", x: 99999, w: 0, hits: [] }], prs: [], need() {}, quota: () => 0 };
+  for (let t = 0; t < ticks && !s.dead; t++) step(s, at.some((a) => t >= a && t < a + 2), course);
+  return s;
+};
+
+test("pressed again in the air, a hop too low becomes a leap, once and for its price", () => {
+  const prod = obstacle("prod", 60, 0);
+  assert.equal(pressed([0], 100, {}, prod).dead, "prod");
+  const s = pressed([0, 15], 60, {}, prod);
+  assert(!s.dead && s.ai && s.x - HALF > prod.x + prod.w);
+  assert(s.tokens <= 88 && s.tokens > 87);
+  assert.equal(pressed([0, 15, 30], 60).tokens, s.tokens);
+  // Without the tokens, it stays a hop.
+  assert(!pressed([0, 15], 30, { tokens: 11 }).ai);
+});
+
+test("pressed again just before landing, a hop is followed by another hop", () => {
+  const s = pressed([0, 45], 60);
+  assert(!s.ai && s.y > 0 && s.tokens === 100);
+});
+
+test("a hop too short for a conflict is saved by a press, even at the last moment", () => {
+  const gap = obstacle("conflict", 50, 80);
+  assert.equal(pressed([0], 200, {}, gap).dead, "conflict");
+  for (const again of [20, 35, 45, 50]) assert.equal(pressed([0, again], 200, {}, gap).dead, "", `pressed at ${again}`);
+});
+
 /** How a run that meets only `it` ends, if it hops `wait` ticks after `n`. */
 const meet = (it: Obstacle, from: number, n: number, wait: number) => {
   const s = { ...runner(), x: from, n };

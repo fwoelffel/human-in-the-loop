@@ -24,6 +24,7 @@ Nothing to install, no account. Touch, mouse or space bar.
 ## The dilemma
 - **Tap**: you hop by hand. Every PR you merge this way pushes the AI back.
 - **Hold**: the AI jumps for you, higher and further. It costs tokens, and it gets closer.
+- **Press again in the air**: a hop that falls short becomes a leap, at the same price.
 
 By hand alone, some jumps are too high. With the AI alone, you are replaced. You need both, and the tests check it: a solver plays whole courses, and only gets through six sprints by mixing the two.
 
