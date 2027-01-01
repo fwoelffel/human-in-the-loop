@@ -187,7 +187,7 @@ export function obstacle(kind: Kind, x: number, gap: number, mutant = false) {
 export const LESSONS: [number, string][] = [
   [0, "Bugs ahead. Tap to hop over them."],
   [900, "Green PRs: hop into them to merge."],
-  [1520, "Too high to hop. Hold, and the AI takes over."],
+  [1520, "Too high to hop. Hold, or press again in the air, and the AI takes over."],
   [2000, "That cost tokens, and the AI got closer. Merge by hand to push it back."],
   [2620, "You need enough PRs before the dotted line."],
   [3030, "Meetings: stay down."],
@@ -321,7 +321,7 @@ export const runner = (): Run => ({
   guard: false,
   bad: false,
 });
-// One tick. The jump is buffered just before landing and forgiven just after an edge.
+// One tick. The jump is buffered just before landing and forgiven just after an edge; pressed again higher up, the AI takes it over.
 export function step(s: Run, held: boolean, course: Course) {
   s.n++;
   s.x += speed(s.x) * DT;
@@ -340,7 +340,11 @@ export function step(s: Run, held: boolean, course: Course) {
     s.buffer = s.coyote = s.press = 0;
   }
   if (!s.ground) {
-    s.press = held && s.press >= 0 ? s.press + 1 : -1;
+    // A press that the landing will answer in time stays a hop, unless there is no ground to land on.
+    const t = s.buffer * DT,
+      again = s.buffer > 0 && !s.ai && s.tokens >= COST && (over || s.y + s.vy * t - (G * t * t) / 2 > 0);
+    if (again) s.buffer = 0;
+    s.press = again ? TAP : held && s.press >= 0 ? s.press + 1 : -1;
     if (s.press === TAP && s.tokens >= COST) {
       s.ai = true;
       s.vy = LEAP;

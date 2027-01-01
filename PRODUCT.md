@@ -18,7 +18,7 @@ A joke that plays well. You are a developer, an AI helps you, and every time it 
 
 ## Positioning
 
-One button holds the whole dilemma: a tap is you, a hold is the AI. The theme is not a coat of paint: tokens, reviews, hallucinations and context do in the game what they do at work. The competition has not been studied: no comparison may be claimed.
+One button holds the whole dilemma: a tap is you, a hold is the AI, and so is a second press in the air. The theme is not a coat of paint: tokens, reviews, hallucinations and context do in the game what they do at work. The competition has not been studied: no comparison may be claimed.
 
 ## Operating Context
 
@@ -46,7 +46,7 @@ One button holds the whole dilemma: a tap is you, a hold is the AI. The theme is
 - No sound. English only.
 
 **Vocabulary**
-- **Hand** and **AI**: the two ways to jump. **Hop**: by hand. **Leap**: by the AI.
+- **Hand** and **AI**: the two ways to jump. **Hop**: by hand. **Leap**: by the AI, from a hold or from a second press in the air.
 - **Lead**: how far behind the AI is. **Tokens**: what a leap costs.
 - **Sprint**: a stretch of course. **Quota**: the PRs it asks for.
 - **Course**: what a seed draws. **Run**: one try at it.
